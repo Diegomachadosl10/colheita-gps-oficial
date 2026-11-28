@@ -1,23 +1,31 @@
 package com.colheitagps.app
 
 import android.app.Application
+import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PointF
 import android.os.Looper
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
+import org.robolectric.shadows.ShadowAlertDialog
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 35], manifest = Config.NONE, application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MapGpsFollowTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private fun map(): Pair<MapaView, GeoPdf> {
@@ -46,6 +54,7 @@ class MapGpsFollowTest {
         assertTrue(view.salvar())
         val saved = app.getSharedPreferences("pinturas", 0).getString("gps-follow", null)
         val hectares = view.hectaresPintados()!!
+        assertTrue(hectares > 0.0)
         viewport.gesture(300f, 400f, 320f, 450f, 2f, 53f)
         val zoom = viewport.scale
         view.atualizarGps(-21.8, -51.7)
@@ -118,5 +127,43 @@ class MapGpsFollowTest {
         view.carregar(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888), "no-georef", null)
         view.atualizarGps(-21.5, -51.5)
         assertTrue(view.statusLocalizacao("GPS ±5 m").startsWith("Mapa sem georreferência"))
+    }
+    @Test fun theExistingGpsButtonAndMenuControlTheSameFollowingStateAndEditingUpdatesTheButton() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        activity.setTheme(android.R.style.Theme_Material_Light_NoActionBar)
+        ReflectionHelpers.setField(activity, "teamStore", TeamStore(app, "santo_inacio_C"))
+        ReflectionHelpers.setField(activity, "teamAccess", TeamAccess("fixture-supervisor", mapOf(
+            "papel" to "supervisor", "status" to "aprovado", "frenteId" to "santo_inacio", "turno" to "C"
+        )))
+        ReflectionHelpers.setField(activity, "papelAtual", "supervisor")
+        ReflectionHelpers.setField(activity, "acessoConfirmado", true)
+        val (_, geo) = map()
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "mostrarMapa",
+            ReflectionHelpers.ClassParameter.from(Bitmap::class.java, Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)),
+            ReflectionHelpers.ClassParameter.from(String::class.java, "follow-ui"),
+            ReflectionHelpers.ClassParameter.from(GeoPdf::class.java, geo))
+        fun views(view: View): List<View> = listOf(view) + if (view is ViewGroup)
+            (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
+        val button = views(activity.window.decorView).filterIsInstance<TextView>().single { it.text == "GPS" }
+        val map = ReflectionHelpers.getField<MapaView>(activity, "mapa")
+        try {
+            button.performClick()
+            assertTrue(map.seguindoGps)
+            assertEquals("Seguindo", button.text.toString())
+            button.performClick()
+            assertFalse(map.seguindoGps)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "menu")
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            val options = dialog.listView.adapter
+            val index = (0 until options.count).single { options.getItem(it) == "GPS" }
+            dialog.listView.performItemClick(options.getView(index, null, dialog.listView), index, options.getItemId(index))
+            assertTrue(map.seguindoGps)
+            assertEquals("Seguindo", button.text.toString())
+            map.iniciar(7)
+            assertFalse(map.seguindoGps)
+            assertEquals("GPS", button.text.toString())
+        } finally {
+            ReflectionHelpers.getField<MapLocationTracker?>(activity, "gpsTracker")?.stop()
+        }
     }
 }

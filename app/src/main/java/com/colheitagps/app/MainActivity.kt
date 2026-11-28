@@ -3627,11 +3627,7 @@ class MainActivity : Activity() {
         val gpsButton = texto("GPS", 14f, Color.WHITE).apply {
             gravity = Gravity.CENTER
             contentDescription = "Acompanhar minha posição no mapa"
-            setOnClickListener {
-                iniciarGps()
-                if (visual.modo == 0) visual.acompanharGps(!visual.seguindoGps)
-                else if (local != null) visual.centrarGps()
-            }
+            setOnClickListener { alternarAcompanhamentoGps() }
         }
         visual.aoAcompanharGps = { seguindo ->
             gpsButton.text = if (seguindo) "Seguindo" else "GPS"
@@ -3748,7 +3744,7 @@ class MainActivity : Activity() {
                     6 -> ferramenta(9)
                     7 -> ferramenta(1)
                     8 -> ferramenta(2)
-                    9 -> iniciarGps()
+                    9 -> alternarAcompanhamentoGps()
                     10 -> { v.salvar(); salvarImagemMapa() }
                 } else when (i) {
                     0 -> ferramenta(7)
@@ -3760,7 +3756,7 @@ class MainActivity : Activity() {
                     6 -> AlertDialog.Builder(this).setTitle("Excluir última pintura?")
                         .setPositiveButton("Excluir") { _, _ -> v.desfazer() }
                         .setNegativeButton("Cancelar", null).show()
-                    7 -> iniciarGps()
+                    7 -> alternarAcompanhamentoGps()
                     8 -> { v.salvar(); salvarImagemMapa() }
                     9 -> biblioteca()
                 }
@@ -3821,6 +3817,13 @@ class MainActivity : Activity() {
                         }.show()
                 }
             }.show()
+    }
+
+    private fun alternarAcompanhamentoGps() {
+        val visual = mapa ?: return
+        iniciarGps()
+        if (visual.modo == 0) visual.acompanharGps(!visual.seguindoGps)
+        else if (local != null) visual.centrarGps()
     }
 
     private fun iniciarGps(solicitarPermissao: Boolean = true) {
