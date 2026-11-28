@@ -3615,6 +3615,8 @@ class MainActivity : Activity() {
             11f,
             0xFFB9D7C4.toInt()
         )
+        status?.maxLines = 2
+        status?.ellipsize = android.text.TextUtils.TruncateAt.END
         info.addView(status)
 
         cab.addView(
@@ -3622,19 +3624,21 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f)
         )
 
-        cab.addView(
-            texto("GPS", 15f, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                setOnClickListener {
-                    if (local == null) {
-                        iniciarGps()
-                    } else {
-                        visual.centrarGps()
-                    }
-                }
-            },
-            LinearLayout.LayoutParams(dp(62), dp(52))
-        )
+        val gpsButton = texto("GPS", 14f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Acompanhar minha posição no mapa"
+            setOnClickListener {
+                iniciarGps()
+                if (visual.modo == 0) visual.acompanharGps(!visual.seguindoGps)
+                else if (local != null) visual.centrarGps()
+            }
+        }
+        visual.aoAcompanharGps = { seguindo ->
+            gpsButton.text = if (seguindo) "Seguindo" else "GPS"
+            gpsButton.setTextColor(if (seguindo) 0xFFB7E394.toInt() else Color.WHITE)
+            gpsButton.contentDescription = if (seguindo) "Pausar acompanhamento GPS" else "Acompanhar minha posição no mapa"
+        }
+        cab.addView(gpsButton, LinearLayout.LayoutParams(dp(80), dp(52)))
 
         cab.addView(texto("0°",15f,Color.WHITE).apply {
             gravity=Gravity.CENTER;contentDescription="Repor orientação original do mapa";setOnClickListener {visual.reporOrientacao()}
@@ -3834,7 +3838,7 @@ class MainActivity : Activity() {
         val tracker = gpsTracker ?: MapLocationTracker(this) { location, fresh, message ->
             local = location?.takeIf { fresh }
             location?.let { mapa?.atualizarGps(it.latitude, it.longitude, fresh, it.accuracy) }
-            status?.text = message
+            status?.text = mapa?.statusLocalizacao(message) ?: message
         }.also { gpsTracker = it }
         tracker.start()
     }
@@ -3900,11 +3904,18 @@ class MapaView(context: Context) : View(context) {
     var aoSalvar:((Boolean)->Unit)?=null
     private var dataPinturaPendente=false
     var modo = 0
+        set(value) {
+            field = value
+            if (value != 0) acompanharGps(false)
+        }
     var areaFechada = false
         private set
 
     var aoEditarArea: (() -> Unit)? = null
     var aoAtualizarArea: (() -> Unit)? = null
+    var aoAcompanharGps: ((Boolean) -> Unit)? = null
+    var seguindoGps = false
+        private set
     private var inicioToqueX = 0f
     private var inicioToqueY = 0f
     private var arrastou = false
@@ -3947,6 +3958,10 @@ class MapaView(context: Context) : View(context) {
         imagem = b
         id = chave
         geo = referencia
+        acompanharGps(false)
+        gpsLat = null
+        gpsLon = null
+        gpsFresh = false
 
         areas.clear()
         coresAreas.clear()
@@ -3960,6 +3975,7 @@ class MapaView(context: Context) : View(context) {
         post {
             if (width > 0 && height > 0) {
                 viewport.fit(b.width,b.height,width,height)
+                acompanharPosicaoAtual()
                 invalidate()
             }
         }
@@ -4151,10 +4167,34 @@ class MapaView(context: Context) : View(context) {
         gpsLon = lon
         gpsFresh = fresh
         gpsAccuracyMeters = accuracyMeters
+        acompanharPosicaoAtual()
         invalidate()
     }
 
     fun gpsDesatualizado() { gpsFresh = false; invalidate() }
+
+    fun statusLocalizacao(gpsStatus: String): String = when {
+        geo == null -> "Mapa sem georreferência • $gpsStatus"
+        gpsFresh && gpsLat != null && gpsPixel() == null -> "GPS fora da área deste mapa • $gpsStatus"
+        else -> gpsStatus
+    }
+
+    fun acompanharGps(ativo: Boolean) {
+        val seguir = ativo && modo == 0
+        if (seguindoGps != seguir) {
+            seguindoGps = seguir
+            aoAcompanharGps?.invoke(seguir)
+        }
+        acompanharPosicaoAtual()
+        invalidate()
+    }
+
+    private fun acompanharPosicaoAtual() {
+        // Keep the original scale/rotation and never move the editing crosshair.
+        if (!seguindoGps || !gpsFresh || modo != 0 || width <= 0 || height <= 0) return
+        val p = gpsPixel() ?: return
+        viewport.centerOn(p.x, p.y, width / 2f, height / 2f)
+    }
 
     private fun gpsPixel(): PointF? {
         val b = imagem ?: return null
@@ -4367,6 +4407,8 @@ class MapaView(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (imagem == null) return true
+        // A touch gives control back immediately, including during signal recovery.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN || e.pointerCount > 1) acompanharGps(false)
 
         if(e.pointerCount>1||gestos.active) {
             // Finish an existing stroke, but never paint/erase just because the first finger landed.

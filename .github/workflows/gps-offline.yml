@@ -1,7 +1,7 @@
-name: GPS offline - validacao sem publicacao
+name: GPS e mapas - validacao sem publicacao
 on:
   push:
-    branches: [fix/gps-offline]
+    branches: [fix/gps-offline, fix/gps-mapas-campo]
   workflow_dispatch:
 permissions:
   contents: read
