@@ -110,7 +110,7 @@ internal object FrontCatalog {
     }
     /** An authenticated compare-and-set commit; no offline write queue or silent overwrite. */
     fun save(context:Context,base:Snapshot,fronts:Map<String,Front>,done:(String?)->Unit) {
-        try {validate(fronts);require(fronts.keys.containsAll(base.fronts.keys())) {"Arquive uma frente em vez de apagar seu histórico."}}
+        try {validate(fronts);require(fronts.keys.containsAll(base.fronts.keys)) {"Arquive uma frente em vez de apagar seu histórico."}}
         catch(e:Exception) {done(e.message?:"Confira as frentes.");return}
         val user=try {FirebaseAuth.getInstance().currentUser} catch(_:Exception) {null}
         if(user==null||!TeamPolicy.primary(user.uid)) {done("Somente Diego Machado pode gerenciar as frentes.");return}
