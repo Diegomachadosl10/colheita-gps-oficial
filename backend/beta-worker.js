@@ -14,11 +14,11 @@ const PAGE = 12, MAX_SEND = 6, MAX_SCAN = 8, MAX_RECIPIENTS = 4;
 class Failure extends Error { constructor(status,message) {super(message);this.status=status;} }
 const check=(ok,message='Operação não autorizada',status=403)=>{if(!ok)throw new Failure(status,message);};
 const uidValid=uid=>typeof uid==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(uid);
-const team=p=>p&&FRONTS.includes(p.frenteId)&&['A','B','C'].includes(p.turno)?`${p.frenteId}_${p.turno}`:null;
-const approved=p=>p?.status==='aprovado'&&[...LEAVES,'supervisor'].includes(p.papel)&&team(p)!==null;
-const manager=(uid,p)=>uid===OWNER||approved(p)&&p.papel==='supervisor';
+const team=(p,fronts)=>p&&fronts.includes(p.frenteId)&&['A','B','C'].includes(p.turno)?`${p.frenteId}_${p.turno}`:null;
+const approved=(p,fronts)=>p?.status==='aprovado'&&[...LEAVES,'supervisor'].includes(p.papel)&&team(p,fronts)!==null;
+const manager=(uid,p,fronts)=>uid===OWNER||approved(p,fronts)&&p.papel==='supervisor';
 const sourceFront=value=>value.slice(0,value.lastIndexOf('_'));
-const inFront=(uid,p,source)=>uid===OWNER||approved(p)&&p.papel==='supervisor'&&p.frenteId===sourceFront(source);
+const inFront=(uid,p,source,fronts)=>uid===OWNER||approved(p,fronts)&&p.papel==='supervisor'&&p.frenteId===sourceFront(source);
 const tokenValid=t=>typeof t==='string'&&t.length>=20&&t.length<=4096&&!/\s/.test(t);
 const text=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').trim():'';
 const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
@@ -135,7 +135,14 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
       check(verified,'Token inválido',401);
       const account=(await google(auth,'POST',{localId:[claims.sub]})).users?.[0];
       check(account?.localId===claims.sub&&!account.disabled&&Number.isFinite(Number(account.validSince||0))&&Number(account.validSince||0)<=claims.auth_time,'Sessão revogada. Entre novamente.',401);
-      return{uid:claims.sub,profile:(await get(`usuarios/${claims.sub}`))?.data||{}};
+      const directory=(await get('configuracao/frentes'))?.data;
+      let fronts=FRONTS;
+      if(directory) {
+        check(directory.schema===1&&Number.isSafeInteger(directory.versao)&&directory.versao>0&&directory.frentes&&typeof directory.frentes==='object'&&!Array.isArray(directory.frentes),'Catálogo de frentes indisponível',503);
+        fronts=Object.keys(directory.frentes);
+        check(fronts.length>0&&fronts.length<=50&&fronts.every(id=>/^[a-z][a-z0-9_]{0,59}$/.test(id)&&typeof directory.frentes[id]?.nome==='string'&&typeof directory.frentes[id]?.ativa==='boolean'),'Catálogo de frentes inválido',503);
+      }
+      return{uid:claims.sub,profile:(await get(`usuarios/${claims.sub}`))?.data||{},fronts};
     }
     async function send(device,uid,payload) {
       const tokenHash=device.name.split('/').pop();const owner=await get(`vinculosTokens/${tokenHash}`);
@@ -154,18 +161,19 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     return{get,put,remove,query,identity,send};
   }
   async function notify(api,actor,body) {
+    const fronts=actor.fronts;
     let eventId,sourceTeam,title,description,onlyOwner=false;
     if(body.kind==='user') {
       check(body.uid===actor.uid&&actor.profile.status==='pendente'&&['operador','tratorista','ajudante','supervisor'].includes(actor.profile.solicitacaoPerfil));
-      sourceTeam=team(actor.profile);check(sourceTeam);onlyOwner=actor.profile.solicitacaoPerfil==='supervisor';
+      sourceTeam=team(actor.profile,fronts);check(sourceTeam);onlyOwner=actor.profile.solicitacaoPerfil==='supervisor';
       eventId='user_'+actor.uid;title=onlyOwner?'Solicitação de supervisor':'Nova solicitação de acesso';description=text(actor.profile.nome).slice(0,170);
     }else {
-      check(body.kind==='record'&&typeof body.team==='string'&&FRONTS.some(f=>['A','B','C'].some(t=>body.team===f+'_'+t))&&/^[a-f0-9]{64}$/.test(body.key)
+      check(body.kind==='record'&&typeof body.team==='string'&&fronts.some(f=>['A','B','C'].some(t=>body.team===f+'_'+t))&&/^[a-f0-9]{64}$/.test(body.key)
         &&Number.isSafeInteger(body.revision)&&body.revision>0,'Evento inválido',400);
-      check(actor.uid===OWNER||approved(actor.profile)&&(actor.profile.papel==='supervisor'?actor.profile.frenteId===sourceFront(body.team):team(actor.profile)===body.team));
+      check(actor.uid===OWNER||approved(actor.profile,fronts)&&(actor.profile.papel==='supervisor'?actor.profile.frenteId===sourceFront(body.team):team(actor.profile,fronts)===body.team));
       const record=await api.get(`equipes/${body.team}/registros/${body.key}`);check(record,'Registro ainda não disponível',409);const d=record.data;
       check(d.formato===2&&d.tipo==='item'&&GROUPS[d.grupo]&&!('conteudo'in d)&&d.dados&&typeof d.dados==='object'&&!Array.isArray(d.dados)
-        &&d.excluido===false&&!d.dados.__arquivado&&d.editadoPor===actor.uid&&d.equipeId===body.team&&team(d)===body.team&&Number.isSafeInteger(d.versao)
+        &&d.excluido===false&&!d.dados.__arquivado&&d.editadoPor===actor.uid&&d.equipeId===body.team&&team(d,fronts)===body.team&&Number.isSafeInteger(d.versao)
         &&typeof d.chave==='string'&&d.dados.id===d.chave&&typeof(d.dados.concluida??false)==='boolean','Registro não autorizado');
       check(await hash('item|'+d.grupo+'|'+d.chave)===body.key,'Identificador de registro inválido',400);
       if(actor.uid!==OWNER&&actor.profile.papel!=='supervisor')check(['pendencias','ocorrencias_campo'].includes(d.grupo)&&d.autorUid===actor.uid&&d.dados.categoriaRegistro!=='equipamento');
@@ -188,14 +196,14 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     try {
       if(!state.discoveryDone) {
         const page=await api.query('','usuarios',[['frenteId',sourceFront(sourceTeam)],['papel','supervisor']],state.discoveryCursor);
-        const taken=page.slice(0,PAGE);const found=taken.filter(p=>approved(p.data)).map(p=>p.name.split('/').pop()).filter(uid=>uidValid(uid)&&uid!==actor.uid);
+        const taken=page.slice(0,PAGE);const found=taken.filter(p=>approved(p.data,fronts)).map(p=>p.name.split('/').pop()).filter(uid=>uidValid(uid)&&uid!==actor.uid);
         const targets=[...new Set([...state.targets,...found])];check(targets.length<=2000,'Limite de destinatários desta Beta atingido',429);
         await save({targets,discoveryDone:page.length<=PAGE,discoveryCursor:taken.at(-1)?.name||state.discoveryCursor});
       }
       let sent=0,scanned=0,recipients=0;
       while(state.targetIndex<state.targets.length&&sent<MAX_SEND&&scanned<MAX_SCAN&&recipients++<MAX_RECIPIENTS) {
         const uid=state.targets[state.targetIndex];const profile=uid===OWNER?{}:(await api.get(`usuarios/${uid}`))?.data;
-        if(uid===actor.uid||!inFront(uid,profile,sourceTeam)) {await save({targetIndex:state.targetIndex+1,deviceCursor:''});continue;}
+        if(uid===actor.uid||!inFront(uid,profile,sourceTeam,fronts)) {await save({targetIndex:state.targetIndex+1,deviceCursor:''});continue;}
         const devices=await api.query(`dispositivos/${uid}`,'tokens',[],state.deviceCursor,MAX_SCAN+1);
         const taken=devices.slice(0,MAX_SCAN);let processed=0;
         for(const device of taken) {
@@ -229,10 +237,10 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     check(Object.keys(body).every(k=>keys.includes(k)),'Campo de pedido inválido',400);
     const api=apiFor(env,sa);const actor=await api.identity(request);
     if(path==='/events/notify')return notify(api,actor,body);
-    check(manager(actor.uid,actor.profile));check(tokenValid(body.token),'Token de aparelho inválido',400);
+    check(manager(actor.uid,actor.profile,actor.fronts));check(tokenValid(body.token),'Token de aparelho inválido',400);
     const key=await hash(body.token);const devicePath=`dispositivos/${actor.uid}/tokens/${key}`;
     if(path==='/devices/register') {
-      const front=actor.uid===OWNER?body.front:actor.profile.frenteId;check(FRONTS.includes(front),'Escolha a frente de notificações',400);
+      const front=actor.uid===OWNER?body.front:actor.profile.frenteId;check(actor.fronts.includes(front),'Escolha a frente de notificações',400);
       if(actor.uid!==OWNER&&body.front!==undefined)check(body.front===front,'Frente não autorizada');
       await api.put(`vinculosTokens/${key}`,{uid:actor.uid,front,seen:clock()});
       await api.put(devicePath,{token:body.token,front,seen:clock(),environment:'professional'});return{ok:true};
@@ -243,10 +251,10 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
       if(device)await api.remove(devicePath,device.updateTime);return{ok:true};
     }
     check(device&&owner?.data.uid===actor.uid&&device.data.token===body.token&&device.data.environment==='professional','Ative os avisos neste aparelho antes de testar',400);
-    check(FRONTS.includes(device.data.front)&&(actor.uid===OWNER||device.data.front===actor.profile.frenteId),'Frente não autorizada');
+    check(actor.fronts.includes(device.data.front)&&(actor.uid===OWNER||device.data.front===actor.profile.frenteId),'Frente não autorizada');
     check(!device.data.testAt||device.data.testAt<=clock()-30000,'Aguarde 30 segundos antes de testar novamente',429);
     const testedDevice=await api.put(devicePath,{testAt:clock()},device.updateTime,true);
-    const sourceTeam=actor.uid===OWNER?device.data.front+'_A':team(actor.profile);
+    const sourceTeam=actor.uid===OWNER?device.data.front+'_A':team(actor.profile,actor.fronts);
     const accepted=await api.send(testedDevice,actor.uid,{eventId:'test_'+cryptoImpl.randomUUID(),team:sourceTeam,title:'Teste de notificação DM AGRO Beta',body:'O serviço Beta enviou este teste ao seu aparelho.'});
     check(accepted,'O registro deste aparelho expirou. Ative os avisos novamente.',409);
     return{ok:true,acceptedByFcm:true,message:'O Firebase aceitou o teste. Confira se o Android exibiu a notificação.'};

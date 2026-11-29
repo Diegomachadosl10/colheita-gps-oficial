@@ -118,6 +118,17 @@ service cloud.firestore {
     }
     // Single-organisation Beta namespace. No production profile confers Beta approval.
     match /ambientes/professional {
+      function proCatalog() { return get(/databases/$(database)/documents/ambientes/professional/configuracao/frentes).data; }
+      function proFront(f) { return f is string && f.matches('^[a-z][a-z0-9_]{0,59}$') && (
+        exists(/databases/$(database)/documents/ambientes/professional/configuracao/frentes)
+          ? f in proCatalog().frentes.keys() : frenteValida(f)); }
+      function proActiveFront(f) { return proFront(f) && (
+        exists(/databases/$(database)/documents/ambientes/professional/configuracao/frentes)
+          ? proCatalog().frentes[f].ativa == true : true); }
+      function proValidCatalog(d) { return d.keys().hasOnly(['schema','versao','frentes','atualizadoEm'])
+        && d.keys().hasAll(['schema','versao','frentes','atualizadoEm']) && d.schema == 1
+        && d.versao is int && d.versao > 0 && d.frentes is map && d.frentes.size() > 0 && d.frentes.size() <= 50
+        && d.atualizadoEm == request.time; }
       function betaProfile() { return get(/databases/$(database)/documents/ambientes/professional/usuarios/$(request.auth.uid)).data; }
       function betaApproved() { return logado() && betaProfile().status == 'aprovado'
         && betaProfile().papel in ['supervisor','operador','funcionario','tratorista','ajudante']; }
@@ -140,7 +151,7 @@ service cloud.firestore {
           && request.resource.data.nome is string && request.resource.data.nome.size() >= 3 && request.resource.data.nome.size() <= 100
           && request.resource.data.matricula is string && request.resource.data.matricula.matches('^[0-9]{1,20}$')
           && request.auth.token.email == 'matricula.' + request.resource.data.matricula + '@acesso.dm-agro.app'
-          && frenteValida(request.resource.data.frenteId) && turnoValido(request.resource.data.turno)
+          && proActiveFront(request.resource.data.frenteId) && turnoValido(request.resource.data.turno)
           && request.resource.data.solicitacaoPerfil in ['operador','tratorista','ajudante','supervisor']
           && request.resource.data.papel == 'operador' && request.resource.data.perfil == 'operador' && request.resource.data.status == 'pendente';
         allow update: if principal() && request.auth.uid == uid
@@ -153,22 +164,27 @@ service cloud.firestore {
           && request.resource.data.status in ['pendente','aprovado','bloqueado','excluido']
           && request.resource.data.papel in ['operador','funcionario','tratorista','ajudante','supervisor']
           && request.resource.data.perfil == request.resource.data.papel
-          && frenteValida(request.resource.data.frenteId) && turnoValido(request.resource.data.turno);
+          && proFront(request.resource.data.frenteId) && turnoValido(request.resource.data.turno);
         allow delete: if false;
       }
       function betaService(d) { return d.keys().hasOnly(['url']) && d.url is string
         && d.url.matches('https://([a-z0-9]+-)*beta(-[a-z0-9]+)*[.][a-z0-9-]+[.]workers[.]dev/?'); }
       match /configuracao/{id} {
-        allow get: if logado() && (id == 'equipes' || (principal() && id != 'servico')
-          || (id == 'servico' && (!exists(/databases/$(database)/documents/ambientes/professional/configuracao/servico) || betaService(resource.data))));
+        // Signup needs only the names and active status of fronts. No user or operational data is public.
+        allow get: if id == 'frentes' || (logado() && (id == 'equipes' || (principal() && id != 'servico')
+          || (id == 'servico' && (!exists(/databases/$(database)/documents/ambientes/professional/configuracao/servico) || betaService(resource.data)))));
         allow create, update: if id == 'servico' && principal() && betaService(request.resource.data);
+        allow create: if id == 'frentes' && principal() && proValidCatalog(request.resource.data) && request.resource.data.versao == 1;
+        allow update: if id == 'frentes' && principal() && proValidCatalog(request.resource.data)
+          && request.resource.data.versao == resource.data.versao + 1
+          && request.resource.data.frentes.keys().hasAll(resource.data.frentes.keys());
         allow delete: if false;
       }
       function betaRead(e,d) { return betaManager(e) || (betaMember(e) && d.grupo in ['pendencias','ocorrencias_campo']); }
       function betaValid(e,d) {
         return d.keys().hasOnly(['equipeId','frenteId','turno','tipo','grupo','chave','dados','conteudo','formato','autorUid','editadoPor','versao','atualizadoEm','excluido'])
           && d.keys().hasAll(['equipeId','frenteId','turno','tipo','grupo','chave','formato','autorUid','editadoPor','versao','atualizadoEm','excluido'])
-          && d.formato == 2 && d.equipeId == e && frenteValida(d.frenteId) && turnoValido(d.turno)
+          && d.formato == 2 && d.equipeId == e && proFront(d.frenteId) && turnoValido(d.turno)
           && e == d.frenteId + '_' + d.turno && d.editadoPor == request.auth.uid
           && d.autorUid is string && d.versao is int && d.excluido is bool && d.atualizadoEm == request.time
           && d.chave is string && d.chave.size() > 0 && d.chave.size() < 250

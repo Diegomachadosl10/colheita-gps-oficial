@@ -54,7 +54,7 @@ internal object AccessRepository {
     }
     fun load(activity: Activity, success: (Map<String, Any>?) -> Unit, failure: (Exception) -> Unit) {
         val user=FirebaseAuth.getInstance().currentUser?:return failure(AccessFailure("UNAUTHENTICATED"))
-        document(user).addOnSuccessListener {data->
+        document(user).onSuccessTask {data->resolveFront(activity,data)}.addOnSuccessListener {data->
             observeProfile(user.uid, data)
             if(!activity.isDestroyed&&!activity.isFinishing&&FirebaseAuth.getInstance().currentUser?.uid==user.uid) success(data)
         }.addOnFailureListener {error->
@@ -62,7 +62,19 @@ internal object AccessRepository {
             if(!activity.isDestroyed&&!activity.isFinishing&&FirebaseAuth.getInstance().currentUser?.uid==user.uid) failure(error)
         }
     }
+    private fun resolveFront(context:Context,data:Map<String,Any>?):Task<Map<String,Any>?> {
+        FrontCatalog.load(context)
+        val front=data?.get("frenteId") as? String
+        if(front==null||front in TeamPolicy.fronts) return Tasks.forResult(data)
+        val result=com.google.android.gms.tasks.TaskCompletionSource<Map<String,Any>?>()
+        FrontCatalog.refresh(context) {
+            if(front in TeamPolicy.fronts) result.setResult(data)
+            else result.setException(AccessFailure("UNAVAILABLE"))
+        }
+        return result.task
+    }
     fun loadEntry(activity: Activity, success: (Map<String, Any>?) -> Unit, failure: (Exception) -> Unit) {
+        FrontCatalog.load(activity)
         val user = FirebaseAuth.getInstance().currentUser ?: return failure(AccessFailure("UNAUTHENTICATED"))
         entry.request(user.uid) {
             val network=activity.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -71,7 +83,7 @@ internal object AccessRepository {
                 offlineUid=user.uid
                 Tasks.forResult<Map<String,Any>?>(cached.profile)
             } else {
-              val server=document(user).continueWithTask { read ->
+              val server=document(user).onSuccessTask {data->resolveFront(activity,data)}.continueWithTask { read ->
                   val data = read.result
                   if (!TeamPolicy.allowed(user.uid, data)) Tasks.forResult(data)
                   else document(user, true).continueWith { ready -> ready.result; data }

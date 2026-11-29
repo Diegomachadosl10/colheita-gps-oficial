@@ -51,13 +51,13 @@ class LoginActivity : Activity() {
             connectionMessage?.text="O serviço de entrada está demorando a responder. A tentativa continua em andamento. Você pode voltar à tela inicial do celular e tentar outra rede."
         }
     }
-    private val frentes = arrayOf("Santo Inácio", "Santa Inês", "Itororó", "Cafeara", "Lupionópolis", "Colorado", "Sandovalina", "Jardim Olinda", "Itaguajé")
-    private val ids = arrayOf("santo_inacio", "santa_ines", "itororo", "cafeara", "lupionopolis", "colorado", "sandovalina", "jardim_olinda", "itaguaje")
     private fun notice(message: String) {
         if (!isFinishing && !isDestroyed) AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK", null).show()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FrontCatalog.load(applicationContext)
+        FrontCatalog.refresh(applicationContext)
         ui = AccessUi(this)
         val pending=SignInAttempts.requests.current
         if(pending!=null&&!pending.task.isComplete) login()
@@ -187,7 +187,17 @@ class LoginActivity : Activity() {
             matricula.isEnabled = false
         }
         val name = ui.field(card, "Nome completo")
-        val front = ui.spinner(card, "Frente", frentes)
+        FrontCatalog.load(applicationContext)
+        val ids=TeamPolicy.enrollmentFronts.keys.toMutableList()
+        val front = ui.spinner(card, "Frente", ids.map {TeamPolicy.enrollmentFronts.getValue(it)}.toTypedArray())
+        FrontCatalog.refresh(applicationContext) {changed->
+            if(changed&&!busy&&!isDestroyed&&front.isAttachedToWindow) {
+                val selected=ids.getOrNull(front.selectedItemPosition)
+                ids.clear();ids.addAll(TeamPolicy.enrollmentFronts.keys)
+                front.adapter=android.widget.ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,ids.map {TeamPolicy.enrollmentFronts.getValue(it)})
+                front.setSelection(ids.indexOf(selected).coerceAtLeast(0))
+            }
+        }
         val shift = ui.spinner(card, "Turno", arrayOf("A", "B", "C")).apply { setSelection(2) }
         val role = ui.profileChoice(card)
         val password = if (!existing) ui.field(card, "Criar senha (mínimo 8 caracteres)", true) else null
@@ -195,6 +205,7 @@ class LoginActivity : Activity() {
         val submit = ui.button(card, "Concluir cadastro") {}
         submit.setOnClickListener {
             if (busy) return@setOnClickListener
+            if(front.selectedItemPosition !in ids.indices) {notice("Atualize a lista de frentes e tente novamente.");return@setOnClickListener}
             val m = matricula.text.toString().trim()
             val n = name.text.toString().trim()
             val secret = password?.text?.toString().orEmpty()

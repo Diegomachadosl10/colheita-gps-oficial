@@ -810,6 +810,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FrontCatalog.load(applicationContext)
+        FrontCatalog.refresh(applicationContext)
         photoEditTarget=savedInstanceState?.getString("photoEditTarget")?.let {try {JSONObject(it)} catch(_:Exception) {null}}
         AppTheme.apply(this)
         renderedNight=AppTheme.night(this)
@@ -1050,6 +1052,7 @@ class MainActivity : Activity() {
         coluna.addView(botao("Organizar início") {organizarInicio()})
         coluna.addView(botao("Verificar atualização") {startActivity(Intent(this,UpdateActivity::class.java))})
         coluna.addView(botao("Enviar sugestão ou comunicar erro") {enviarFeedback()})
+        if(teamAccess?.primary==true) coluna.addView(botao("Gerenciar frentes") {catalogoFrentes()})
         if(podeGerenciar()) coluna.addView(botao("Notificações") {startActivity(Intent(this,NotificationSettingsActivity::class.java))})
         if(podeGerenciar()) {
             coluna.addView(secao("Registros"))
@@ -1176,6 +1179,7 @@ class MainActivity : Activity() {
         themeScreen={equipes()};relatorioAtual=null
         column.addView(texto("DM AGRO • Nossa empresa",19f,palette.text).apply {setTypeface(null,Typeface.BOLD);setPadding(0,dp(16),0,dp(8))})
         column.addView(texto("Frentes e turnos que você pode acompanhar",14f,palette.muted))
+        if(access.primary) column.addView(botao("Gerenciar frentes") {catalogoFrentes()})
         for(front in TeamPolicy.fronts.keys) {
             val permitted=TeamPolicy.shifts.map {"${front}_$it"}.filter(access::mayUse)
             if(permitted.isEmpty()) continue
@@ -1183,6 +1187,59 @@ class MainActivity : Activity() {
             for(team in permitted) column.addView(cartao("Turno ${team.substringAfterLast('_')}",TruckShift.hours(team.substringAfterLast('_'))) {openTeam(access,team)},LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
         }
         column.addView(botao(if(access.primary) "Gerenciar usuários" else "Aprovar minha equipe") {startActivity(Intent(this,AdminActivity::class.java))})
+    }
+
+    private fun catalogoFrentes() {
+        if(!acessoConfirmado||teamAccess?.primary!=true) return
+        val session=chaveSessao()
+        val column=pagina("Frentes de serviço")
+        telaAtual="frentes"
+        themeScreen={catalogoFrentes()};relatorioAtual=null
+        column.addView(texto("Cadastre e organize as frentes da nossa empresa. Arquivar preserva os registros e impede novos cadastros nessa frente.",15f,palette.muted))
+        column.addView(botao("Cadastrar frente",true) {editarFrente(null)})
+        for((id,front) in FrontCatalog.current.fronts.entries.sortedWith(compareBy({!it.value.active},{it.value.name}))) {
+            column.addView(cartao(front.name,if(front.active) "Ativa • toque para editar" else "Arquivada • histórico preservado") {editarFrente(id)},LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
+        }
+        column.addView(botao("Atualizar lista") {
+            FrontCatalog.refresh(applicationContext) {changed->
+                if(chaveSessao()==session&&teamAccess?.primary==true&&telaAtual=="frentes") {
+                    catalogoFrentes()
+                    Toast.makeText(this,if(changed) "Lista atualizada" else "Lista mantida. Se estiver sem conexão, tente novamente depois.",Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+        column.addView(texto("Turnos atuais: A, 07:00–15:20; B, 15:20–23:20; C, 23:20–07:00.",14f,palette.muted))
+    }
+
+    private fun editarFrente(id:String?) {
+        if(!acessoConfirmado||teamAccess?.primary!=true) return
+        val session=chaveSessao()
+        val base=FrontCatalog.current
+        val existing=id?.let {base.fronts[it]} ?: if(id!=null) return else null
+        val form=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(24),dp(12),dp(24),0)}
+        val name=campo("Nome da frente",existing?.name.orEmpty()).apply {filters=arrayOf(android.text.InputFilter.LengthFilter(80))}
+        val active=CheckBox(this).apply {text="Frente ativa";isChecked=existing?.active?:true;minHeight=dp(56)}
+        val feedback=texto("A alteração precisa ser confirmada pelo servidor.",14f,palette.muted)
+        form.addView(name);form.addView(active);form.addView(feedback)
+        val dialog=AlertDialog.Builder(this).setTitle(if(id==null) "Cadastrar frente" else "Editar frente").setView(form).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",null).create()
+        dialog.setOnShowListener {dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if(chaveSessao()!=session||teamAccess?.primary!=true) {dialog.dismiss();return@setOnClickListener}
+            val label=name.text.toString().trim()
+            val key=id?:FrontCatalog.id(label)
+            val next=base.fronts.toMutableMap()
+            if(id==null&&key in next) {feedback.text="Já existe uma frente com esse nome.";return@setOnClickListener}
+            next[key]=FrontCatalog.Front(label,active.isChecked)
+            try {FrontCatalog.validate(next)} catch(e:IllegalArgumentException) {feedback.text=e.message;return@setOnClickListener}
+            dialog.setCancelable(false);dialog.setCanceledOnTouchOutside(false)
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=false;dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled=false
+            feedback.text="Confirmando alteração…"
+            FrontCatalog.save(applicationContext,base,next) {error->
+                if(isFinishing||isDestroyed||chaveSessao()!=session) {dialog.dismiss();return@save}
+                if(error==null) {dialog.dismiss();catalogoFrentes()}
+                else {feedback.text=error;dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled=true;dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=true}
+            }
+        }}
+        dialog.show()
     }
 
     private fun assistenteOperacional() {

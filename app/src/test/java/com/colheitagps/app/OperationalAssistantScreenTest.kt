@@ -2,6 +2,7 @@ package com.colheitagps.app
 
 import android.app.AlertDialog
 import android.app.Application
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -13,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.util.ReflectionHelpers
@@ -45,12 +47,14 @@ class OperationalAssistantScreenTest {
         val confirmation=ShadowAlertDialog.getLatestAlertDialog()
         assertEquals("Abrir formulário",confirmation.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
         confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
         val form=ShadowAlertDialog.getLatestAlertDialog()
         val fields=views(form.window!!.decorView).filterIsInstance<EditText>()
         assertTrue(fields.any {it.text.toString()=="22282"})
         assertTrue(fields.any {it.text.toString()=="parou para trocar rolamento"})
         assertEquals(0,records(a,"pendencias").length())
         form.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0,records(a,"pendencias").length())
         assertEquals("22071",drafts.read("pendencia_nova_")!!.getString("equipamento"))
         assertEquals("Manter o relato manual",drafts.read("pendencia_nova_")!!.getString("descricao"))

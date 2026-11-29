@@ -97,6 +97,17 @@ test('health identifies only the Beta protocol and never exposes its credential'
   assert.equal(body.environment,'professional');assert.equal(body.protocol,1);assert.equal(body.workspace,ROOT);assert.equal(body.project,PROJECT);assert.equal(body.configured,true);
   assert.equal(body.notificationsOnly,true);assert.equal(calls.length,0);assert.equal(JSON.stringify(body).includes('PRIVATE KEY'),false);
 });
+test('notification scope follows the managed front directory and refuses unknown fronts',async()=>{
+ beta('configuracao/frentes',{schema:1,versao:1,frentes:{nova_frente:{nome:'Nova frente',ativa:true},arquivada:{nome:'Frente arquivada',ativa:false}}});
+ beta('usuarios/customSup',profile('supervisor','nova_frente','A'));accounts.set('customSup',{localId:'customSup'});
+ const token='fictitious-directory-device-123456';
+ assert.equal((await post('customSup','/devices/register',{token})).status,200);
+ assert.equal((await post(OWNER,'/devices/register',{token:'fictitious-unknown-device-12345',front:'santo_inacio'})).status,400);
+ const event=await record({uid:'customSup',team:'nova_frente_B'});
+ assert.equal((await post('customSup','/events/notify',event)).status,200);
+ beta('configuracao/frentes',{schema:9,versao:1,frentes:{}});
+ assert.equal((await post('customSup','/devices/register',{token})).status,503);
+});
 test('legacy secrets, wrong projects and absent Beta configuration fail before any network request',async()=>{
   for(const config of [{DM_AGRO_ENVIRONMENT:'professional',FIREBASE_SERVICE_ACCOUNT:secret},{...env,DM_AGRO_ENVIRONMENT:'production'},{...env,FIREBASE_PROFESSIONAL_SERVICE_ACCOUNT:JSON.stringify({...JSON.parse(secret),project_id:'demo-other-project'})}]) {
     assert.equal((await post('supA','/devices/register',{token:'fictitious-valid-token-12345'},{env:config})).status,503);
