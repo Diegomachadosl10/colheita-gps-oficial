@@ -16,6 +16,8 @@ Uma empresa inicial gratuita, login/aprovações seguros e papéis de administra
 
 Não importar dados ou ativar cobranças. Funções planejadas ou não homologadas não devem aparecer como concluídas. Outras empresas ficam somente na arquitetura futura.
 
+O projeto Firebase pode reconhecer uma credencial de matrícula já existente no Authentication. Isso não importa os dados nem aprovações do app antigo: o perfil Professional é novo e depende da aprovação correspondente. Nesse caso, entrar com a credencial existente permite concluir o novo cadastro. Não excluir a conta compartilhada para contornar matrícula já cadastrada, pois isso poderia afetar o acesso ao aplicativo anterior.
+
 ## Andamento verificável
 
 - Implementado: branch/pasta independentes, identidade Android nova, espaço `ambientes/professional`, arquivos e preferências próprios, vetor original de abertura/ícone, temas claro e noturno, painel com dados disponíveis, equipamentos, equipes, relatórios e assistente local opcional com revisão antes de salvar.

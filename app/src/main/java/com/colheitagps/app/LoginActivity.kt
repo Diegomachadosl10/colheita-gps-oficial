@@ -102,7 +102,7 @@ class LoginActivity : Activity() {
         error is FirebaseNetworkException -> "Sem conexão com o serviço de acesso. Verifique a internet e tente novamente."
         error is FirebaseTooManyRequestsException -> "Muitas tentativas. Aguarde alguns minutos e tente novamente."
         error is FirebaseAuthException -> when (error.errorCode) {
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "Esta matrícula ainda possui uma credencial no Firebase Authentication. Se o número foi digitado errado ou o acesso foi desativado, peça ao administrador para corrigir a matrícula ou excluir definitivamente a conta. Não basta remover o cadastro do Firestore."
+            "ERROR_EMAIL_ALREADY_IN_USE" -> "Esta matrícula já possui uma senha de acesso. Use Entrar com a mesma matrícula e senha para concluir seu cadastro nesta Beta. Se não conseguir, procure o administrador; não é necessário excluir a conta."
             "ERROR_USER_DISABLED" -> "Esta conta foi desativada. Procure o administrador principal."
             "ERROR_OPERATION_NOT_ALLOWED" -> "O acesso por senha está indisponível no Firebase. Informe o administrador."
             "ERROR_WEAK_PASSWORD" -> "Escolha uma senha com pelo menos 8 caracteres."
@@ -232,7 +232,7 @@ class LoginActivity : Activity() {
                     busy = false
                     if (it.isSuccessful) { if(data["status"]=="pendente") AgroNotifications.event(applicationContext,"user"); verify() } else {
                         register(true)
-                        notice("Sua conta de acesso foi criada, mas o cadastro não foi salvo. Confira a internet e tente novamente. No cadastro de supervisor, o administrador também precisa ter publicado as regras da versão 1.8.0. Se sair, entre com a mesma matrícula e senha para concluir.")
+                        notice("Sua senha de acesso foi criada, mas o cadastro ainda não foi confirmado. Confira a conexão e tente novamente. Se continuar, procure o administrador. Entre com a mesma matrícula e senha para concluir; não crie outra conta.")
                     }
                 }
             }
