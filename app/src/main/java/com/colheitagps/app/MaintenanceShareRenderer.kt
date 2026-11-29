@@ -73,7 +73,7 @@ internal object MaintenanceShareRenderer {
                             } finally {image.recycle()}
                         }
                     }
-                    text("DM AGRO • Colheita GPS",height-24f,20f,0xFF52665B.toInt())
+                    text("DM AGRO",height-24f,20f,0xFF52665B.toInt())
                     val file=File(folder,"pendencia-${(index+1).toString().padStart(3,'0')}.png")
                     file.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))};files.add(file)
                 } finally {bitmap.recycle()}

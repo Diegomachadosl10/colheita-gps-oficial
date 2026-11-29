@@ -784,7 +784,7 @@ class MainActivity : Activity() {
         val imagem = ImageView(this).apply {
             setImageResource(R.drawable.splash_dm_agro)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "DM AGRO - Colheita GPS - Criado por Diego Machado"
+            contentDescription = "DM AGRO - ${BetaWorkspace.SUBTITLE} - Desenvolvido por Diego Machado"
         }
         base.addView(imagem, FrameLayout.LayoutParams(-1, -1))
         setContentView(base)
@@ -3067,7 +3067,7 @@ class MainActivity : Activity() {
     }
 
     private fun textoOcorrencia(obj: JSONObject): String = buildString {
-        append("OCORRÊNCIA DE CAMPO - COLHEITA GPS\n")
+        append("DM AGRO • OCORRÊNCIA DE CAMPO\n")
         append("Data: ").append(dataRegistro(obj)).append("\n")
         append("Tipo: ").append(obj.optString("tipo")).append("\n")
         append("Localização: ").append(obj.optString("localizacao")).append("\n")
