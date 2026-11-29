@@ -36,6 +36,12 @@ android {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Use Maven Central's canonical endpoint for Robolectric's Android SDK jars.
+    // repo1 returned HTTP 429 before tests could execute in the hosted runner.
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")

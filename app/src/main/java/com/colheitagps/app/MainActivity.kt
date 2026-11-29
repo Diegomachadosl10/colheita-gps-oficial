@@ -69,6 +69,15 @@ class MainActivity : Activity() {
     private var buscaEstoque=""
     private var buscaEquipamento=""
     private var buscaMapas=""
+    private data class AssistedDraft(val module:OperationalAssistant.Module,val fields:JSONObject,val key:String=java.util.UUID.randomUUID().toString())
+    private var assistedDraft:AssistedDraft?=null
+    private var assistantVoiceInput:EditText?=null
+    private var assistantVoiceSession=""
+    private fun takeAssistance(module:OperationalAssistant.Module):AssistedDraft? {
+        val result=assistedDraft?.takeIf {it.module==module}
+        assistedDraft=null
+        return result
+    }
     private val verificarAcessoOffline=object:Runnable {
         override fun run() {
             if(isFinishing||isDestroyed) return
@@ -116,6 +125,7 @@ class MainActivity : Activity() {
     }
     private fun openTeam(access: TeamAccess, id: String) {
         require(access.mayUse(id)) { "Frente não autorizada" }
+        assistedDraft=null;assistantVoiceInput=null;assistantVoiceSession=""
         notificationRoute=null;notificationResolving=false
         if(teamStore?.team!=id||teamAccess?.uid!=access.uid) {buscaEstoque="";buscaEquipamento="";buscaMapas="";filtroParadaChuva=false}
         salvarRascunhoAtivo?.invoke();salvarRascunhoAtivo=null;receberFotoEstoque=null
@@ -1136,6 +1146,7 @@ class MainActivity : Activity() {
         val open = MaintenanceRecords.summaries(maintenanceCatalog()).sumOf { it.open }
         val tiles = mutableListOf(
             DashboardUi.Tile("Mapas", FieldIcon.MAP, { biblioteca() }),
+            DashboardUi.Tile("Equipamentos", FieldIcon.EQUIPMENT, { equipamentos() }),
             DashboardUi.Tile("Pendências", FieldIcon.PENDING, { pendencias() }, open),
             DashboardUi.Tile("Peças a pedir", FieldIcon.PART, { pecas() }),
             DashboardUi.Tile("Chuva por turno", FieldIcon.RAIN, { chuvas() })
@@ -1145,6 +1156,7 @@ class MainActivity : Activity() {
             DashboardUi.Tile("Ordens de serviço", FieldIcon.ORDER, { paginaOrdens() })
         ))
         tiles.add(DashboardUi.Tile("Ocorrências", FieldIcon.OCCURRENCE, { ocorrenciasCampo() }))
+        tiles.add(DashboardUi.Tile("DM AGRO IA", FieldIcon.BRAND, { assistenteOperacional() }))
         if (access.manages) tiles.addAll(listOf(
             DashboardUi.Tile("Caminhões", FieldIcon.TRUCK, { abrirCaminhoes() }),
             DashboardUi.Tile("Relatórios", FieldIcon.ORDER, { relatoriosTurno() }),
@@ -1152,7 +1164,110 @@ class MainActivity : Activity() {
             DashboardUi.Tile("Passagem de turno", FieldIcon.ORDER, { passagemTurno() }),
             DashboardUi.Tile("Calendário", FieldIcon.CALENDAR, { calendario() })
         ))
+        if(access.manages) tiles.add(DashboardUi.Tile("Equipes",FieldIcon.PEOPLE,{equipes()}))
+        tiles.add(DashboardUi.Tile("Configurações",FieldIcon.HISTORY,{configuracoes()}))
         return tiles
+    }
+
+    private fun equipes() {
+        if(!exigirGestor()) return
+        val access=teamAccess?:return
+        val column=pagina("Equipes")
+        themeScreen={equipes()};relatorioAtual=null
+        column.addView(texto("DM AGRO • Nossa empresa",19f,palette.text).apply {setTypeface(null,Typeface.BOLD);setPadding(0,dp(16),0,dp(8))})
+        column.addView(texto("Frentes e turnos que você pode acompanhar",14f,palette.muted))
+        for(front in TeamPolicy.fronts.keys) {
+            val permitted=TeamPolicy.shifts.map {"${front}_$it"}.filter(access::mayUse)
+            if(permitted.isEmpty()) continue
+            column.addView(secao(TeamPolicy.fronts.getValue(front)))
+            for(team in permitted) column.addView(cartao("Turno ${team.substringAfterLast('_')}",TruckShift.hours(team.substringAfterLast('_'))) {openTeam(access,team)},LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
+        }
+        column.addView(botao(if(access.primary) "Gerenciar usuários" else "Aprovar minha equipe") {startActivity(Intent(this,AdminActivity::class.java))})
+    }
+
+    private fun assistenteOperacional() {
+        val access=teamAccess?:return
+        val session=chaveSessao()
+        val column=pagina("DM AGRO IA")
+        telaAtual="assistente";themeScreen={assistenteOperacional()};relatorioAtual=null
+        column.addView(texto("Prepare um registro e confira antes de salvar",20f,palette.text).apply {setTypeface(null,Typeface.BOLD);setPadding(0,dp(18),0,dp(8))})
+        column.addView(texto("Um registro por vez. Exemplos: ‘Colhedora 22282 parou para trocar rolamento’ ou ‘Estoque K/39, área 40 hectares, produtividade 80’.",14f,palette.muted))
+        val input=campo("Conte o que aconteceu",rascunhos().read("assistente_local")?.optString("texto").orEmpty()).apply {
+            minLines=4;filters=arrayOf(android.text.InputFilter.LengthFilter(2000));inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        column.addView(input)
+        registrarRascunho("assistente_local",listOf(input)) {JSONObject().put("texto",input.text.toString())}
+        acoes(column,"Falar" to {
+            if(chaveSessao()==session&&acessoConfirmado) {
+                assistantVoiceInput=input;assistantVoiceSession=session
+                try {
+                    startActivityForResult(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
+                        putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+                        putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Conte o registro que deseja preparar")
+                    },8820)
+                } catch(_:Exception) {
+                    assistantVoiceInput=null;assistantVoiceSession=""
+                    Toast.makeText(this,"Use o microfone do teclado ou digite o relato neste celular.",Toast.LENGTH_LONG).show()
+                }
+            }
+        },"Interpretar" to interpret@{
+            if(chaveSessao()!=session||!acessoConfirmado) return@interpret
+            val result=OperationalAssistant.interpret(input.text.toString(),java.time.LocalDateTime.now(relogioCaminhoes))
+            val suggestion=result.suggestion
+            if(suggestion==null) {input.error=result.problem;return@interpret}
+            if(!suggestion.allowed(access)) {input.error="Essa ferramenta é reservada ao supervisor ou administrador.";return@interpret}
+            AlertDialog.Builder(this).setTitle(if(suggestion.query) "Conferir consulta" else "Conferir informações")
+                .setMessage("${TeamPolicy.label(teamStore!!.team)}\n\n${suggestion.summary}\n\n${if(suggestion.query) "A consulta usa os dados disponíveis da equipe." else "O formulário será aberto para revisão. Nada foi salvo como registro."}")
+                .setNegativeButton("Corrigir",null).setPositiveButton(if(suggestion.query) "Abrir consulta" else "Abrir formulário") {_,_->
+                    if(chaveSessao()==session&&acessoConfirmado&&suggestion.allowed(teamAccess!!)) openAssistedForm(suggestion)
+                }.show()
+        })
+        column.addView(texto("A interpretação de texto funciona no aparelho. O reconhecimento de voz depende do serviço instalado no celular e pode precisar de internet. O microfone só é acionado quando você toca em Falar.",13f,palette.muted).apply {setPadding(0,dp(16),0,0)})
+    }
+
+    private fun openAssistedForm(suggestion:OperationalAssistant.Suggestion) {
+        val access=teamAccess?:return
+        if(!acessoConfirmado||!suggestion.allowed(access)) return
+        if(suggestion.query) {
+            when(suggestion.module) {
+                OperationalAssistant.Module.PENDING->pendencias()
+                OperationalAssistant.Module.STOCK->estoque()
+                OperationalAssistant.Module.TRUCK->abrirCaminhoes()
+                OperationalAssistant.Module.REPORT->relatoriosTurno()
+                OperationalAssistant.Module.MAP->biblioteca()
+                OperationalAssistant.Module.INDICATORS->indicadores()
+                OperationalAssistant.Module.RAIN->chuvas()
+                OperationalAssistant.Module.PART->pecas()
+                OperationalAssistant.Module.OCCURRENCE->ocorrenciasCampo()
+            }
+            return
+        }
+        val fields=JSONObject(suggestion.fields.toString())
+        if(suggestion.module==OperationalAssistant.Module.TRUCK&&fields.has("saida")) {
+            val candidates=FieldReports.rows(dados("caminhoes")).filter {MaintenanceRecords.number(it.optString("numero"))==MaintenanceRecords.number(fields.optString("numero"))&&it.optString("saida").isBlank()}
+            if(candidates.size!=1) {
+                Toast.makeText(this,if(candidates.isEmpty()) "Não há uma entrada em aberto para esse caminhão. Confira a lista antes de registrar a saída." else "Há mais de uma entrada em aberto. Escolha o registro correto na lista.",Toast.LENGTH_LONG).show()
+                abrirCaminhoes();return
+            }
+            val record=candidates.single()
+            comRegistroAtual("caminhoes",record.getString("id")) {index->
+                assistedDraft=AssistedDraft(suggestion.module,fields);editarCaminhao(index)
+            }
+            return
+        }
+        assistedDraft=AssistedDraft(suggestion.module,fields)
+        when(suggestion.module) {
+            OperationalAssistant.Module.PENDING->editarPendencia(-1)
+            OperationalAssistant.Module.STOCK->editarProgressoColheita(true)
+            OperationalAssistant.Module.TRUCK->editarCaminhao(-1)
+            OperationalAssistant.Module.REPORT->editarRelatorioTurno(-1)
+            OperationalAssistant.Module.OCCURRENCE->editarOcorrencia(-1)
+            OperationalAssistant.Module.RAIN->formularioChuva(dataHoje())
+            OperationalAssistant.Module.PART->editarPeca()
+            else->{assistedDraft=null}
+        }
     }
 
     private fun enviarFeedback() {
@@ -1238,8 +1353,9 @@ class MainActivity : Activity() {
         val previous=if(index>=0) dados(ShiftReports.GROUP).optJSONObject(index)?:return else null
         if(!exigirEdicao(ShiftReports.GROUP,previous)) return
         val session=chaveSessao();val team=teamStore!!.team;val access=teamAccess!!
-        val draftKey="relatorio_${previous?.optString("id")?:"novo"}"
-        val saved=rascunhos().read(draftKey)
+        val assistance=if(index<0) takeAssistance(OperationalAssistant.Module.REPORT) else null
+        val draftKey=assistance?.let {"relatorio_assistido_${it.key}"}?:"relatorio_${previous?.optString("id")?:"novo"}"
+        val saved=assistance?.fields?:rascunhos().read(draftKey)
         val now=java.time.LocalDateTime.now(relogioCaminhoes)
         var date=RainRecords.date(saved?.optString("dataCadastro").orEmpty())?:RainRecords.date(previous?.optString("dataCadastro").orEmpty())?:ShiftHandover.latest(team.substringAfterLast('_'),now).date
         val body=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(10),dp(18),dp(10))}
@@ -1628,8 +1744,9 @@ class MainActivity : Activity() {
         pausarSincronizacao()
         val formSession=chaveSessao()
         val original=if(novo) JSONObject() else progresso()
-        val draftKey="estoque_${if(novo) "novo" else original.optString("id","atual")}"
-        var current=rascunhos().read(draftKey)?:original
+        val assistance=if(novo) takeAssistance(OperationalAssistant.Module.STOCK) else null
+        val draftKey=assistance?.let {"estoque_assistido_${it.key}"}?:"estoque_${if(novo) "novo" else original.optString("id","atual")}"
+        var current=assistance?.fields?:rascunhos().read(draftKey)?:original
         val ui=AccessUi(this,false)
         val body=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(8),dp(18),dp(16))}
         if(rascunhos().read(draftKey)!=null) body.addView(texto("Rascunho recuperado • confira antes de salvar",13f,palette.accent))
@@ -2172,6 +2289,25 @@ class MainActivity : Activity() {
                 pendenciasEquipamento(number)
             }.show()
     }
+
+    private fun equipamentos() {
+        val column=pagina("Equipamentos")
+        themeScreen={equipamentos()};refreshList={equipamentos()}
+        column.addView(texto(TeamPolicy.label(teamStore!!.team),15f,palette.muted).apply {setPadding(0,dp(14),0,dp(8))})
+        if(podeGerenciar()) column.addView(botao("Cadastrar equipamento",true) {cadastrarEquipamento()})
+        val results=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL}
+        fun render() {
+            results.removeAllViews()
+            val rows=MaintenanceRecords.search(maintenanceCatalog(),buscaEquipamento)
+            for(row in rows) results.addView(cartao("Equipamento ${row.number}","${row.open} em aberto • ${row.completed} concluídas") {
+                pendenciasEquipamento(row.number)
+            },LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
+            if(rows.isEmpty()) results.addView(texto("Nenhum equipamento encontrado nesta equipe.",14f,palette.muted))
+        }
+        column.addView(campoBusca("Buscar equipamento",buscaEquipamento) {buscaEquipamento=it;render()})
+        column.addView(results)
+        render()
+    }
     private fun pendencias() {
         val coluna=pagina("Pendências de manutenção")
         themeScreen={pendencias()}
@@ -2444,12 +2580,15 @@ class MainActivity : Activity() {
         if(id!=null&&(existing==null||!podeEditarPeca(existing))) { Toast.makeText(this,"Somente o autor ou o gestor pode editar esta peça ativa.",Toast.LENGTH_LONG).show(); return }
         if(!retomar&&id==null&&lerRascunhoPeca()!=null) {
             AlertDialog.Builder(this).setTitle("Existe um rascunho de peça")
-                .setPositiveButton("Continuar rascunho") { _,_->editarPeca(retomar=true) }
+                .setPositiveButton("Continuar rascunho") { _,_->assistedDraft=null;editarPeca(retomar=true) }
                 .setNegativeButton("Descartar e criar outro") { _,_->rascunhoPecaPrefs().edit().clear().apply(); editarPeca() }.show(); return
         }
         val draft=if(retomar) lerRascunhoPeca() ?: return else existing?.let { JSONObject(it.toString()).put("_novo",false) }
             ?: JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("categoriaRegistro","peca").put("_novo",true)
                 .put("autorPecaUid",teamAccess!!.uid).put("autorPecaNome",teamAccess!!.profile["nome"]?.toString().orEmpty()).put("dataCadastro",dataHoje())
+        if(id==null&&!retomar) takeAssistance(OperationalAssistant.Module.PART)?.fields?.let {seed->
+            for(key in seed.keys()) draft.put(key,seed.get(key))
+        }
         if(MaintenanceRecords.isArchived(draft)) return
         pecaRascunho=draft
         val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(8),dp(20),dp(10)) }
@@ -2672,7 +2811,8 @@ class MainActivity : Activity() {
         }
         corpo.addView(texto("${TeamPolicy.label(store.team)}\nData: $data", 16f, palette.accent))
         corpo.addView(texto("Chuva acumulada do turno (mm)", 16f).apply { setPadding(0, dp(18), 0, dp(4)) })
-        val volume = campo("Ex.: 12,5 ou 0", atual?.optString("chuvaMm")?.replace('.', ',') ?: "").apply {
+        val assistance=takeAssistance(OperationalAssistant.Module.RAIN)
+        val volume = campo("Ex.: 12,5 ou 0", assistance?.fields?.optString("chuvaMm")?:atual?.optString("chuvaMm")?.replace('.', ',') ?: "").apply {
             setTextColor(palette.text);setHintTextColor(palette.muted)
             backgroundTintList=null
             setSingleLine(true)
@@ -2751,8 +2891,9 @@ class MainActivity : Activity() {
 
     private fun editarOcorrencia(idx: Int) {
         pausarSincronizacao()
-        val atual = if (idx >= 0) dados("ocorrencias_campo").optJSONObject(idx) else null
-        if (!exigirEdicao("ocorrencias_campo", atual)) return
+        val previous = if (idx >= 0) dados("ocorrencias_campo").optJSONObject(idx) else null
+        if (!exigirEdicao("ocorrencias_campo", previous)) return
+        val atual = previous?:takeAssistance(OperationalAssistant.Module.OCCURRENCE)?.fields
         val corpo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
         val baseTipos=arrayOf("Buraco","Erosão","Problema em curva","Obstáculo","Outro")
         val previousType=atual?.optString("tipo").orEmpty()
@@ -2885,8 +3026,9 @@ class MainActivity : Activity() {
         val formSession=chaveSessao()
         val server=if(idx>=0) dados(key).optJSONObject(idx) else null
         if(!exigirEdicao(key,server)) return
-        val draftKey="pendencia_${server?.optString("id")?:"nova_$equipamentoInicial"}"
-        val atual=rascunhos().read(draftKey)?:server
+        val assistance=if(idx<0) takeAssistance(OperationalAssistant.Module.PENDING) else null
+        val draftKey=assistance?.let {"pendencia_assistida_${it.key}"}?:"pendencia_${server?.optString("id")?:"nova_$equipamentoInicial"}"
+        val atual=assistance?.fields?:rascunhos().read(draftKey)?:server
         val corpo=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(8),dp(18),dp(8))}
         if(rascunhos().read(draftKey)!=null) corpo.addView(texto("Rascunho recuperado • confira antes de salvar",13f,palette.accent))
         val equipamento=campo("Equipamento",atual?.optString("equipamento")?:equipamentoInicial)
@@ -3045,8 +3187,12 @@ class MainActivity : Activity() {
         if(!exigirEdicao("caminhoes",current)) return
         val selectedStart=RainRecords.date(diaCaminhoes)
         val shift=teamStore!!.team.substringAfterLast('_')
-        val draftKey="caminhao_${current?.optString("id")?:"novo"}"
-        val draft=rascunhos().read(draftKey)
+        val assistance=takeAssistance(OperationalAssistant.Module.TRUCK)
+        val draftKey=assistance?.let {"caminhao_assistido_${it.key}"}?:"caminhao_${current?.optString("id")?:"novo"}"
+        val draft=assistance?.fields?.let {seed->JSONObject(current?.toString()?:"{}").apply {
+            for(key in seed.keys()) put(key,seed.get(key))
+            put("dataManual",true)
+        }}?:rascunhos().read(draftKey)
         var manualDate=draft?.optBoolean("dataManual")==true
         var entryDay=draft?.optString("dataEntrada")?.let(RainRecords::date)?:current?.let(TruckRecords::entryDay)?:selectedStart?:java.time.LocalDate.now(relogioCaminhoes)
         var exitDay=draft?.optString("dataSaida")?.let(RainRecords::date)?:current?.let {if(it.optString("saida").isNotBlank()) TruckRecords.exitDay(it) else null}
@@ -3578,6 +3724,14 @@ class MainActivity : Activity() {
         data: Intent?
     ) {
         super.onActivityResult(requestCode, resultCode, data)
+        if(requestCode==8820) {
+            val input=assistantVoiceInput;val session=assistantVoiceSession
+            assistantVoiceInput=null;assistantVoiceSession=""
+            if(resultCode==RESULT_OK&&acessoConfirmado&&chaveSessao()==session&&telaAtual=="assistente"&&input?.isAttachedToWindow==true) {
+                data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull {it.isNotBlank()}?.let {input.setText(it.take(2000))}
+            }
+            return
+        }
         if(requestCode==8810) {
             if(resultCode==RESULT_OK&&data!=null) {photoEditResult=data;processarFotoMarcada()} else {photoEditTarget=null;photoEditResult=null}
             return
