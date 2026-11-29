@@ -29,7 +29,8 @@ def main():
     apk=Path('professional-release')/f'DM-AGRO-Professional-{version}.apk'
     if hashlib.sha256(apk.read_bytes()).hexdigest()!=meta['files'][apk.name]['sha256']:raise ValueError('Release hash differs')
     qa=Path('professional-qa');runner=qa/'DM-AGRO-ReleaseProbe.apk';field_tests=qa/'DM-AGRO-FieldTests.apk'
-    for path in [apk,runner,field_tests]:signer(path)
+    predecessor=qa/'DM-AGRO-UpgradeFixture.apk'
+    for path in [apk,runner,field_tests,predecessor]:signer(path)
     run('adb','install','-r',apk);run('adb','install','-r','-t',runner);run('adb','install','-r','-t',field_tests)
     run('adb','shell','pm','grant',PACKAGE,'android.permission.ACCESS_COARSE_LOCATION')
     run('adb','shell','pm','grant',PACKAGE,'android.permission.ACCESS_FINE_LOCATION')
@@ -43,6 +44,15 @@ def main():
         if 'dm_agro_result=PASS' not in text and 'dm_agro_result: PASS' not in text:raise AssertionError('Signed release probe did not pass: '+text)
     probe('seed')
     run('adb','install','-r',apk);probe('verify')
+    # Emulator-only version-code-0 fixture: otherwise identical app payloads, same permanent key.
+    # The exact public version-code-1 APK must upgrade it without losing local data.
+    run('adb','uninstall',PACKAGE)
+    run('adb','install',predecessor);probe('seed')
+    run('adb','install','-r',apk);probe('verify')
+    installed=run('adb','shell','dumpsys','package',PACKAGE).stdout
+    if not re.search(r'\bversionCode=1\b',installed):raise AssertionError('The first release did not replace the predecessor')
+    run('adb','shell','pm','grant',PACKAGE,'android.permission.ACCESS_COARSE_LOCATION')
+    run('adb','shell','pm','grant',PACKAGE,'android.permission.ACCESS_FINE_LOCATION')
     native=run('adb','shell','am','instrument','-w',PACKAGE+'.test/androidx.test.runner.AndroidJUnitRunner').stdout
     match=re.search(r'OK \(([0-9]+) tests?\)',native)
     if not match or int(match[1])<4:raise AssertionError('Field workflow tests did not all pass: '+native)
@@ -60,7 +70,7 @@ def main():
     xml=(REPORTS/'welcome.xml').read_text()
     if 'DM AGRO' not in xml:raise AssertionError('The new app did not display its welcome screen')
     screenshot=subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=30);(REPORTS/'welcome.png').write_bytes(screenshot)
-    result={'result':'PASS','package':PACKAGE,'permanentCertificate':PIN,'nativeFieldTests':int(match[1]),'freshInstall':True,'sameVersionReinstallPreservesPreferencesAndFile':True,'foreignSigningKeyRejected':True,'welcomeScreen':True,'airplaneModeEnabledForFieldTests':True,'crossVersionUpgrade':'not exercised in the first release'}
+    result={'result':'PASS','package':PACKAGE,'permanentCertificate':PIN,'nativeFieldTests':int(match[1]),'freshInstall':True,'sameVersionReinstallPreservesPreferencesAndFile':True,'foreignSigningKeyRejected':True,'welcomeScreen':True,'airplaneModeEnabledForFieldTests':True,'crossVersionUpgrade':'internal version-code-0 fixture to exact public version-code-1 APK; preferences and file preserved'}
     (REPORTS/'result.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))
 
 if __name__=='__main__':main()

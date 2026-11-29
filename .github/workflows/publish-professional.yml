@@ -3,7 +3,7 @@ name: Novo DM AGRO - Publicar pacote assinado
 on:
   push:
     branches: [dm-agro-professional-novo]
-    paths: ['professional-release/**']
+    paths: ['professional-release/**', 'professional-qa/**']
   workflow_dispatch:
 
 permissions:
