@@ -1,0 +1,42 @@
+name: Novo DM AGRO - Publicar pacote assinado
+
+on:
+  push:
+    branches: [dm-agro-professional-novo]
+    paths: ['professional-release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dm-agro-professional-publish
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/dm-agro-professional-novo'
+    uses: ./.github/workflows/beta-audit.yml
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conferir registro do novo aplicativo
+        run: python3 scripts/validate-professional-firebase.py app/src/release/google-services.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Publicar somente o APK de assinatura permanente verificada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish-professional.py

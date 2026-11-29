@@ -93,7 +93,8 @@ internal class DashboardUi(private val activity: Activity) {
             for ((index, value) in group.withIndex()) {
                 row.addView(panel(value.action).apply {
                     tag = "indicadorInicio"
-                    minimumHeight = dp(112)
+                    minimumHeight = dp(96)
+                    setPadding(dp(14),dp(12),dp(14),dp(12))
                     contentDescription = "${value.title}: ${value.value}. ${value.detail}"
                     addView(text(value.title,12f,palette.muted,true))
                     addView(text(value.value,25f,palette.text,true).apply {setPadding(0,dp(6),0,dp(4))})

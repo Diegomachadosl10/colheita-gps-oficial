@@ -1,0 +1,54 @@
+name: Novo DM AGRO - Candidato sem assinatura
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dm-agro-professional-candidate
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/dm-agro-professional-novo'
+    uses: ./.github/workflows/beta-audit.yml
+  candidate:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exigir registro real do novo pacote
+        run: python3 scripts/validate-professional-firebase.py app/src/release/google-services.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle assembleRelease lintRelease --no-daemon
+      - name: Vincular candidato ao codigo validado
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          apk=Path('app/build/outputs/apk/release/app-release-unsigned.apk')
+          Path('app/build/outputs/apk/release/candidate.json').write_text(json.dumps({
+            'sourceCommit':os.environ['GITHUB_SHA'],'package':'com.dmagro.operacional','signed':False,
+            'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'size':apk.stat().st_size,
+            'message':'Candidato sem assinatura: nao distribuir ou instalar como atualizacao.'},indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DM-AGRO-Professional-Candidato-SEM-ASSINATURA
+          retention-days: 14
+          path: |
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            app/build/outputs/apk/release/candidate.json

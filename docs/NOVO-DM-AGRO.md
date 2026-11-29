@@ -18,8 +18,29 @@ Não importar dados ou ativar cobranças. Funções planejadas ou não homologad
 
 ## Andamento verificável
 
-- Concluído: branch/pasta independentes; chave nova; backup privado e recuperação testada.
-- Em andamento: identidade Android/servidor/canal próprios, GPS já testado, revisão visual e módulos solicitados.
-- Pendente: homologação dos fluxos, configuração Firebase real do novo pacote/namespace, assinatura final, distribuição própria e atualização compatível da nova linha.
+- Implementado: branch/pasta independentes, identidade Android nova, espaço `ambientes/professional`, arquivos e preferências próprios, vetor original de abertura/ícone, temas claro e noturno, painel com dados disponíveis, equipamentos, equipes, relatórios e assistente local opcional com revisão antes de salvar.
+- Implementado: diretório editável de frentes, com nomes e status separados dos registros operacionais. Renomear mantém identificadores; arquivar impede novos cadastros e preserva o histórico. Somente Diego edita o catálogo; gravações exigem confirmação do servidor, revisão e comparação de versão. Cadastros consultam apenas nomes e status; documentos de usuários e operações não são públicos.
+- Implementado: GPS direto do receptor por satélite, acompanhamento que preserva zoom/rotação, pausa do acompanhamento ao tocar no mapa, distinção entre sinal antigo/impreciso/fora da georreferência. A queda de Wi-Fi/dados não reinicia a assinatura de localização. Mapas já importados e pinturas ficam locais.
+- Assinatura: chave permanente nova, backup privado autorizado no Drive, download remoto conferido por hash, certificado recuperado e operação de assinatura/verificação com a chave privada aprovada. Nenhum segredo em Git, APK, artefatos ou logs.
+- Entrega preparada: candidato release sem assinatura via Actions, conferência de configuração Firebase do pacote novo, preparação de APK previamente assinado e publicador separado. Tags `professional-v...` e feed `professional-channel/dm-agro-professional-update.json`; pré-versões nunca são marcadas como a versão estável mais recente. Falta executar esse fluxo com um APK real homologado.
+- Transparência: aviso de privacidade acessível nas Configurações; feedback passa pela conferência e escolha de destinatário do usuário. Nenhum envio automático de feedback, cobrança ou contratação de serviço.
+
+## Validação e limites
+
+Execução [46275259084](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46275259084), commit `b1f6e0f`: 438 testes Android aprovados, sem falhas ou testes ignorados; quatro testes nativos Android API 35 aprovados; serviços e regras emuladas aprovados. Lint: nenhum erro fatal/erro; 139 avisos, principalmente internacionalização, gravação síncrona de preferências e alocações em desenho. Esses avisos não foram ocultados.
+
+As prévias visuais usam dados fictícios. Testes de localização injetam posições conhecidas e não substituem medição física do aparelho no campo. Nenhuma execução de emulador implanta regras ou comprova o login na infraestrutura real.
+
+A interpretação de texto do assistente é um parser local para relatos operacionais definidos, não um modelo de linguagem geral. Ele pede correção em casos ambíguos; voz depende do reconhecedor Android e pode precisar de conexão. Não há escuta contínua ou pintura por voz. Mapas e fotos podem ser escolhidos no formulário, sem anexos inventados.
+
+Indicadores usam apenas dados ativos da equipe selecionada. Texto livre não vira zero, e produtividade é ponderada pela área numérica comparável. Área colhida global permanece pendente de classificação e prevenção de soma duplicada entre mapas; o mapa mantém a medição das suas áreas destacadas. Os turnos A/B/C continuam com os horários definidos por Diego; turnos personalizados são evolução pendente.
+
+## Pendências para disponibilizar
+
+1. Registrar `com.dmagro.operacional` como outro app Android no Firebase `dm-agro-c0e04`, obter configuração legítima e colocá-la em `app/src/release/google-services.json`. O arquivo de debug é exclusivamente fictício. Não basta trocar o package_name no arquivo antigo.
+2. Conferir e implantar as regras candidatas para o namespace novo, preservando o bloco estável; homologar cadastro, aprovação, acesso offline e sincronização no ambiente real. A conexão desta tarefa ainda não tem administração do Firebase.
+3. Homologar o Worker independente e avisos; `notificationsReady` e `credentialChangesReady` permanecem desligados. Não prometer notificações ou correções de credenciais por servidor enquanto não estiverem configuradas.
+4. Compilar candidato release, assinar com a chave permanente recuperável, verificar pacote/certificado/versão e instalar em teste. Validar nova instalação vazia e atualização consecutiva da nova linha com a mesma assinatura, antes da primeira distribuição.
+5. Publicar somente o novo APK e seu feed após as verificações. Nenhum arquivo da chave acompanha a publicação. A primeira instalação do novo app é separada do aplicativo anterior; as futuras atualizações da nova linha serão feitas pelo próprio novo app.
 
 Nenhum APK novo foi publicado nesta etapa. Os dados e o aplicativo anterior não foram apagados.

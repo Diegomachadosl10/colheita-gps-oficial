@@ -65,7 +65,7 @@ class ToolScreensLayoutTest {
         val records=snapshot()
         for(night in listOf(false,true)) {
             AppTheme.setNight(a,night);AppTheme.apply(a)
-            for(page in listOf("estoque","pendencias","pecas","chuvas","ocorrenciasCampo","caminhoes","paginaOrdens","calendario","biblioteca","configuracoes")) {
+            for(page in listOf("estoque","pendencias","pecas","chuvas","ocorrenciasCampo","caminhoes","paginaOrdens","calendario","biblioteca","configuracoes","equipamentos","equipes","assistenteOperacional","indicadores","relatoriosTurno","catalogoFrentes")) {
                 when(page) {
                     "pecas","ocorrenciasCampo" -> a.javaClass.declaredMethods.first {it.name==page}.apply {isAccessible=true}.invoke(a,false)
                     "calendario" -> a.javaClass.declaredMethods.first {it.name==page}.apply {isAccessible=true}.invoke(a,"14/11/2026",{})

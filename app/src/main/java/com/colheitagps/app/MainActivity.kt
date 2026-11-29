@@ -1053,7 +1053,7 @@ class MainActivity : Activity() {
         coluna.addView(botao("Verificar atualização") {startActivity(Intent(this,UpdateActivity::class.java))})
         coluna.addView(botao("Enviar sugestão ou comunicar erro") {enviarFeedback()})
         if(teamAccess?.primary==true) coluna.addView(botao("Gerenciar frentes") {catalogoFrentes()})
-        if(podeGerenciar()) coluna.addView(botao("Notificações") {startActivity(Intent(this,NotificationSettingsActivity::class.java))})
+        if(podeGerenciar()&&BetaWorkspace.notificationsReady) coluna.addView(botao("Notificações") {startActivity(Intent(this,NotificationSettingsActivity::class.java))})
         if(podeGerenciar()) {
             coluna.addView(secao("Registros"))
             coluna.addView(botao("Registros excluídos") {registrosExcluidos()})
@@ -1063,6 +1063,12 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Cópia de segurança").setItems(arrayOf("Exportar cópia de segurança","Restaurar cópia de segurança")) {_,index->
                 if(index==0) exportarBackup() else solicitarRestauracaoBackup()
             }.setNegativeButton("Cancelar",null).show()
+        })
+        coluna.addView(secao("Privacidade"))
+        coluna.addView(botao("Privacidade e uso dos dados") {
+            AlertDialog.Builder(this).setTitle("Privacidade e uso dos dados").setView(ScrollView(this).apply {
+                addView(texto(PrivacyInfo.text,15f).apply {setPadding(dp(20),dp(12),dp(20),dp(20))})
+            }).setPositiveButton("Fechar",null).show()
         })
     }
 
@@ -1075,11 +1081,8 @@ class MainActivity : Activity() {
         val coluna = pagina("DM AGRO")
         themeScreen={inicio()}
         raiz?.setBackgroundColor(palette.background)
-        coluna.addView(ui.text("${BetaWorkspace.TITLE}\nDesenvolvido por Diego Machado",13f,ui.mint).apply {
-            setPadding(0,dp(8),0,0)
-        })
-        coluna.addView(ui.text("Olá, ${DashboardUi.name(access, sessionName)}", 28f, bold = true).apply {
-            setPadding(0, dp(26), 0, dp(3))
+        coluna.addView(ui.text("Olá, ${DashboardUi.name(access, sessionName)}", 25f, bold = true).apply {
+            setPadding(0, dp(18), 0, dp(3))
         })
 
         val teamPanel=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(8),0,dp(8))}
@@ -1127,12 +1130,13 @@ class MainActivity : Activity() {
             overview.addView(weather,LinearLayout.LayoutParams(-1,-2))
             overview.addView(reading,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
         }
-        coluna.addView(overview,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(12)})
         coluna.addView(ui.text("Ferramentas", 23f, bold = true).apply { setPadding(0, dp(24), 0, dp(3)) })
         val tiles=homeTiles(access)
         val arrangement=HomeArrangement(applicationContext,store.team,access.uid)
         val ordered=arrangement.order(tiles.map {it.title}).mapNotNull {title->tiles.firstOrNull {it.title==title}}
         ui.grid(coluna, ordered)
+        coluna.addView(overview,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(20)})
+        coluna.addView(ui.text("Desenvolvido por Diego Machado • Beta gratuita",12f,ui.mint).apply {setPadding(0,dp(16),0,0)})
         if (access.manages) coluna.addView(ui.panel { startActivity(Intent(this, AdminActivity::class.java)) }.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(FieldIconView(this@MainActivity, FieldIcon.PEOPLE), LinearLayout.LayoutParams(dp(36), dp(36)))

@@ -16,6 +16,7 @@ on:
   pull_request:
     branches: [dm-agro-professional-novo]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
