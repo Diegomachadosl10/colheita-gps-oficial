@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dm-agro-beta-audit-${{ github.ref }}
+  group: dm-agro-beta-audit-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

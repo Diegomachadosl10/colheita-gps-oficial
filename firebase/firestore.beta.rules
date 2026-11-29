@@ -170,9 +170,9 @@ service cloud.firestore {
       function betaService(d) { return d.keys().hasOnly(['url']) && d.url is string
         && d.url.matches('https://([a-z0-9]+-)*beta(-[a-z0-9]+)*[.][a-z0-9-]+[.]workers[.]dev/?'); }
       match /configuracao/{id} {
-        // Signup needs only the names and active status of fronts. No user or operational data is public.
-        allow get: if id == 'frentes' || (logado() && (id == 'equipes' || (principal() && id != 'servico')
-          || (id == 'servico' && (!exists(/databases/$(database)/documents/ambientes/professional/configuracao/servico) || betaService(resource.data)))));
+        // Credentials are created before front selection. The directory also requires authentication.
+        allow get: if logado() && (id in ['frentes','equipes'] || (principal() && id != 'servico')
+          || (id == 'servico' && (!exists(/databases/$(database)/documents/ambientes/professional/configuracao/servico) || betaService(resource.data))));
         allow create, update: if id == 'servico' && principal() && betaService(request.resource.data);
         allow create: if id == 'frentes' && principal() && proValidCatalog(request.resource.data) && request.resource.data.versao == 1;
         allow update: if id == 'frentes' && principal() && proValidCatalog(request.resource.data)

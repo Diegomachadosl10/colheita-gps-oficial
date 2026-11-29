@@ -39,7 +39,7 @@ class FrontCatalogTest {
         for(fronts in cases) assertThrows(IllegalArgumentException::class.java) {FrontCatalog.validate(fronts)}
         assertThrows(IllegalArgumentException::class.java) {FrontCatalog.decode(mapOf("schema" to 2,"versao" to 1,"frentes" to emptyMap<String,Any>()))}
     }
-    @Test fun publicDirectoryResponseParsesNestedValuesWithoutNeedingAUserAccount() {
+    @Test fun authenticatedDirectoryResponseParsesNestedValuesAndRejectsDeniedReads() {
         val name="projects/demo-dm-agro/databases/(default)/documents/ambientes/professional/configuracao/frentes"
         val response=JSONObject().put("name",name).put("fields",JSONObject("""{
             "schema":{"integerValue":"1"},"versao":{"integerValue":"3"},

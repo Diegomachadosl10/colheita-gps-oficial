@@ -28,10 +28,13 @@ test('every profile waits for approval and a candidate cannot approve themselves
  await assertFails(setDoc(doc(db('fakeSup'),root,'usuarios','fakeSup'),profile('supervisor')));
 });
 const catalog=(version=1,fronts={santo_inacio:{nome:'Santo Inácio',ativa:true},nova_frente:{nome:'Nova frente',ativa:true}})=>({schema:1,versao:version,frentes:fronts,atualizadoEm:serverTimestamp()});
-test('signup directory exposes only front names; accounts, operations and config listing remain private',async()=>{
+test('signup directory requires credentials; pending accounts see only names and private data remains protected',async()=>{
  await assertSucceeds(setDoc(doc(db(owner),root,'configuracao','frentes'),catalog()));
  const anonymous=env.unauthenticatedContext().firestore();
- await assertSucceeds(getDoc(doc(anonymous,root,'configuracao','frentes')));
+ await assertFails(getDoc(doc(anonymous,root,'configuracao','frentes')));
+ await assertSucceeds(getDoc(doc(db('pending'),root,'configuracao','frentes')));
+ await assertFails(getDoc(doc(db('pending'),root,'usuarios','op')));
+ await assertFails(getDoc(doc(db('pending'),...path())));
  await assertFails(getDocs(collection(anonymous,root,'configuracao')));
  await assertFails(getDoc(doc(anonymous,root,'configuracao','servico')));
  await assertFails(getDoc(doc(anonymous,root,'usuarios','op')));

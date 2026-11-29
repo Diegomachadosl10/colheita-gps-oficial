@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 
-/** Names/statuses only. The signup directory never includes people, credentials or business records. */
+/** Authenticated directory of names/statuses. Never contains people, credentials or business records. */
 internal object FrontCatalog {
     data class Front(val name:String,val active:Boolean=true)
     data class Snapshot(val version:Long,val fronts:Map<String,Front>) {
@@ -89,20 +89,26 @@ internal object FrontCatalog {
             code to JSONObject(raw)
         } finally {connection.disconnect()}
     }
-    private fun read(project:String):Pair<Snapshot,String?> {
+    private fun read(project:String,token:String):Pair<Snapshot,String?> {
         val name=document(project)
-        val (code,json)=request("https://firestore.googleapis.com/v1/$name")
+        val (code,json)=request("https://firestore.googleapis.com/v1/$name",token=token)
         val data=FirestoreAccessHttp.parse(code,json.toString(),name)
         return decode(data) to json.optString("updateTime").takeIf {it.isNotBlank()}
     }
     fun refresh(context:Context,done:(Boolean)->Unit={}) {
         load(context)
         val app=context.applicationContext
+        val user=try {FirebaseAuth.getInstance().currentUser} catch(_:Exception) {null}
+        if(user==null) {done(false);return}
         val project=try {FirebaseApp.getInstance().options.projectId} catch(_:Exception) {null}
         if(project==null||project.startsWith("demo-")) {done(false);return}
-        val task=Tasks.call(worker,java.util.concurrent.Callable {read(project).first})
+        val task=Tasks.call(worker,java.util.concurrent.Callable {
+            val token=Tasks.await(user.getIdToken(false),5,TimeUnit.SECONDS).token?:error("Sessão indisponível")
+            require(FirebaseAuth.getInstance().currentUser?.uid==user.uid)
+            read(project,token).first
+        })
         Tasks.withTimeout(task,15,TimeUnit.SECONDS).addOnCompleteListener {result->
-            if(result.isSuccessful) try {
+            if(result.isSuccessful&&FirebaseAuth.getInstance().currentUser?.uid==user.uid) try {
                 val snapshot=result.result;val changed=snapshot!=current
                 install(app,snapshot);done(changed)
             } catch(_:Exception) {done(false)} else done(false)
@@ -118,7 +124,7 @@ internal object FrontCatalog {
         val project=FirebaseApp.getInstance().options.projectId?:return done("Configuração do projeto indisponível.")
         val task=Tasks.call(worker,java.util.concurrent.Callable {
             val token=Tasks.await(user.getIdToken(false),5,TimeUnit.SECONDS).token?:error("Sessão indisponível")
-            val (remote,updated)=read(project)
+            val (remote,updated)=read(project,token)
             require(remote.version==base.version) {"Outra alteração foi salva. Atualize a lista antes de editar novamente."}
             require(FirebaseAuth.getInstance().currentUser?.uid==user.uid)
             fun encoded(value:Any):JSONObject=when(value) {
