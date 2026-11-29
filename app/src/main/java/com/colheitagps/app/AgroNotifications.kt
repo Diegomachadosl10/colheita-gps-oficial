@@ -89,7 +89,7 @@ internal object AgroNotifications {
         manager.activeNotifications.filter {it.tag=="beta-$uid"}.forEach {manager.cancel(it.tag,it.id)}
     }
     fun tapIntent(context:Context,uid:String,data:JSONObject)=Intent(context,MainActivity::class.java)
-        .setAction("com.colheitagps.app.BETA_NOTICE").putExtra("ambienteAlerta",BetaWorkspace.ID)
+        .setAction("com.dmagro.operacional.NOTICE").putExtra("ambienteAlerta",BetaWorkspace.ID)
         .putExtra("equipeAlerta",data.optString("team")).putExtra("eventoAlerta",data.optString("eventId")).putExtra("usuarioAlerta",uid)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     fun display(context: Context, uid: String, data: JSONObject) {

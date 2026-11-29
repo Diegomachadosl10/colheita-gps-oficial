@@ -10,11 +10,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.colheitagps.app"
+        applicationId = "com.dmagro.operacional"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41 // Stable GPS correction 2.2.8 uses 40; never distribute a lower code.
-        versionName = "2.3.0"
+        versionCode = 1 // New applicationId: independent installation and update history.
+        versionName = "1.0.0-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

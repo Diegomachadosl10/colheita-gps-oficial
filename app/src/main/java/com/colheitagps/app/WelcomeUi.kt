@@ -34,8 +34,8 @@ internal object WelcomeUi {
             background=ui.background(Color.TRANSPARENT,16).apply { setStroke(ui.dp(1),palette.accent) };setTextColor(palette.accent)
         }
         ui.button(root,"Sobre o aplicativo",true) {
-            AlertDialog.Builder(activity).setTitle("DM AGRO — Colheita GPS")
-                .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\nEntre com matrícula e senha ou solicite seu acesso. Operadores aguardam aprovação da própria equipe; supervisores entram ao concluir o cadastro.\n\nCriado por Diego Machado.")
+            AlertDialog.Builder(activity).setTitle("DM AGRO Professional")
+                .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\nEntre com matrícula e senha ou solicite seu acesso. Operadores aguardam aprovação da própria equipe; supervisores aguardam aprovação de Diego Machado.\n\nCriado por Diego Machado.")
                 .setPositiveButton("Entendi",null).show()
         }.apply { background=ui.background(Color.TRANSPARENT);setTextColor(palette.accent) }
         ui.add(root,ui.text("Criado por Diego Machado",12f,palette.muted).apply { gravity=Gravity.CENTER },12)

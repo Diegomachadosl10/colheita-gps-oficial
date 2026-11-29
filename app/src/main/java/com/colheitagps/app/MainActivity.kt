@@ -1062,7 +1062,7 @@ class MainActivity : Activity() {
         val coluna = pagina("DM AGRO")
         themeScreen={inicio()}
         raiz?.setBackgroundColor(palette.background)
-        coluna.addView(ui.text("${BetaWorkspace.TITLE}\nDados de teste separados dos registros atuais.",13f,ui.mint).apply {
+        coluna.addView(ui.text("${BetaWorkspace.TITLE}\nDesenvolvido por Diego Machado",13f,ui.mint).apply {
             setPadding(0,dp(8),0,0)
         })
         coluna.addView(ui.text("Olá, ${DashboardUi.name(access, sessionName)}", 28f, bold = true).apply {
@@ -1083,6 +1083,19 @@ class MainActivity : Activity() {
         coluna.addView(teamPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         if(AccessRepository.offlineEntry()) coluna.addView(ui.text("Acesso offline • aprovação confirmada nas últimas 24 horas. Registros ficam neste celular até sincronizar. Aprovações de usuários exigem conexão.",13f,ui.mint).apply {setPadding(0,dp(8),0,0)})
         if (access.primary && access.profile["nome"]?.toString().isNullOrBlank()) coluna.addView(botao("Definir meu nome") { definirNome() })
+        val summary=OperationalIndicators.build(maintenanceCatalog(),if(access.manages) listaEstoques() else JSONArray(),dados("ocorrencias_campo"))
+        val metrics=mutableListOf(
+            DashboardUi.Metric("Equipamentos",summary.equipment.toString(),"Cadastrados nesta equipe") {pendencias()},
+            DashboardUi.Metric("Pendências",summary.pending.toString(),"${summary.urgent} ${if(summary.urgent==1) "urgente" else "urgentes"} em aberto") {pendencias()}
+        )
+        if(access.manages) {
+            metrics.add(DashboardUi.Metric("Estoque restante",summary.stockArea?.let {"${OperationalIndicators.label(it)} ha"}?:"—",
+                if(summary.numericLots==0) "Sem área numérica informada" else "${summary.numericLots} ${if(summary.numericLots==1) "lote" else "lotes"} com área informada") {estoque()})
+            metrics.add(DashboardUi.Metric("Produtividade",summary.weightedYield?.let {"${OperationalIndicators.label(it)} t/ha"}?:"—",
+                if(summary.comparableLots==0) "Sem dados para calcular" else "Ponderada pela área dos lotes") {indicadores()})
+        }
+        coluna.addView(ui.text("Visão da equipe",17f,bold=true).apply {setPadding(0,dp(20),0,0)})
+        ui.metrics(coluna,metrics)
         val verse=DailyVerse.forDate()
         val overview=LinearLayout(this).apply {orientation=if(resources.configuration.fontScale>=1.45f||resources.configuration.screenWidthDp<360) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL;isBaselineAligned=false}
         val weather=WeatherActivity.homeCard(this,store.team)
@@ -3767,6 +3780,8 @@ class MainActivity : Activity() {
             11f,
             0xFFB9D7C4.toInt()
         )
+        status?.maxLines = 2
+        status?.ellipsize = android.text.TextUtils.TruncateAt.END
         info.addView(status)
 
         cab.addView(
@@ -3774,19 +3789,17 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f)
         )
 
-        cab.addView(
-            texto("GPS", 15f, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                setOnClickListener {
-                    if (local == null) {
-                        iniciarGps()
-                    } else {
-                        visual.centrarGps()
-                    }
-                }
-            },
-            LinearLayout.LayoutParams(dp(62), dp(52))
-        )
+        val gpsButton = texto("GPS", 14f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Acompanhar minha posição no mapa"
+            setOnClickListener { alternarAcompanhamentoGps() }
+        }
+        visual.aoAcompanharGps = { seguindo ->
+            gpsButton.text = if (seguindo) "Seguindo" else "GPS"
+            gpsButton.setTextColor(if (seguindo) 0xFFB7E394.toInt() else Color.WHITE)
+            gpsButton.contentDescription = if (seguindo) "Pausar acompanhamento GPS" else "Acompanhar minha posição no mapa"
+        }
+        cab.addView(gpsButton, LinearLayout.LayoutParams(dp(80), dp(52)))
 
         cab.addView(texto("0°",15f,Color.WHITE).apply {
             gravity=Gravity.CENTER;contentDescription="Repor orientação original do mapa";setOnClickListener {visual.reporOrientacao()}
@@ -3896,7 +3909,7 @@ class MainActivity : Activity() {
                     6 -> ferramenta(9)
                     7 -> ferramenta(1)
                     8 -> ferramenta(2)
-                    9 -> iniciarGps()
+                    9 -> alternarAcompanhamentoGps()
                     10 -> { v.salvar(); salvarImagemMapa() }
                 } else when (i) {
                     0 -> ferramenta(7)
@@ -3908,7 +3921,7 @@ class MainActivity : Activity() {
                     6 -> AlertDialog.Builder(this).setTitle("Excluir última pintura?")
                         .setPositiveButton("Excluir") { _, _ -> v.desfazer() }
                         .setNegativeButton("Cancelar", null).show()
-                    7 -> iniciarGps()
+                    7 -> alternarAcompanhamentoGps()
                     8 -> { v.salvar(); salvarImagemMapa() }
                     9 -> biblioteca()
                 }
@@ -3971,6 +3984,13 @@ class MainActivity : Activity() {
             }.show()
     }
 
+    private fun alternarAcompanhamentoGps() {
+        val visual = mapa ?: return
+        iniciarGps()
+        if (visual.modo == 0) visual.acompanharGps(!visual.seguindoGps)
+        else if (local != null) visual.centrarGps()
+    }
+
     private fun iniciarGps(solicitarPermissao: Boolean = true) {
         if (mapa == null) return
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -3986,7 +4006,7 @@ class MainActivity : Activity() {
         val tracker = gpsTracker ?: MapLocationTracker(this) { location, fresh, message ->
             local = location?.takeIf { fresh }
             location?.let { mapa?.atualizarGps(it.latitude, it.longitude, fresh, it.accuracy) }
-            status?.text = message
+            status?.text = mapa?.statusLocalizacao(message) ?: message
         }.also { gpsTracker = it }
         tracker.start()
     }
@@ -4053,11 +4073,18 @@ class MapaView(context: Context) : View(context) {
     var aoSalvar:((Boolean)->Unit)?=null
     private var dataPinturaPendente=false
     var modo = 0
+        set(value) {
+            field = value
+            if (value != 0) acompanharGps(false)
+        }
     var areaFechada = false
         private set
 
     var aoEditarArea: (() -> Unit)? = null
     var aoAtualizarArea: (() -> Unit)? = null
+    var aoAcompanharGps: ((Boolean) -> Unit)? = null
+    var seguindoGps = false
+        private set
     private var inicioToqueX = 0f
     private var inicioToqueY = 0f
     private var arrastou = false
@@ -4100,6 +4127,10 @@ class MapaView(context: Context) : View(context) {
         imagem = b
         id = chave
         geo = referencia
+        acompanharGps(false)
+        gpsLat = null
+        gpsLon = null
+        gpsFresh = false
 
         areas.clear()
         coresAreas.clear()
@@ -4113,6 +4144,7 @@ class MapaView(context: Context) : View(context) {
         post {
             if (width > 0 && height > 0) {
                 viewport.fit(b.width,b.height,width,height)
+                acompanharPosicaoAtual()
                 invalidate()
             }
         }
@@ -4304,10 +4336,34 @@ class MapaView(context: Context) : View(context) {
         gpsLon = lon
         gpsFresh = fresh
         gpsAccuracyMeters = accuracyMeters
+        acompanharPosicaoAtual()
         invalidate()
     }
 
     fun gpsDesatualizado() { gpsFresh = false; invalidate() }
+
+    fun statusLocalizacao(gpsStatus: String): String = when {
+        geo == null -> "Mapa sem georreferência • $gpsStatus"
+        gpsFresh && gpsLat != null && gpsPixel() == null -> "GPS fora da área deste mapa • $gpsStatus"
+        else -> gpsStatus
+    }
+
+    fun acompanharGps(ativo: Boolean) {
+        val seguir = ativo && modo == 0
+        if (seguindoGps != seguir) {
+            seguindoGps = seguir
+            aoAcompanharGps?.invoke(seguir)
+        }
+        acompanharPosicaoAtual()
+        invalidate()
+    }
+
+    private fun acompanharPosicaoAtual() {
+        // Keep the original scale/rotation and never move the editing crosshair.
+        if (!seguindoGps || !gpsFresh || modo != 0 || width <= 0 || height <= 0) return
+        val p = gpsPixel() ?: return
+        viewport.centerOn(p.x, p.y, width / 2f, height / 2f)
+    }
 
     private fun gpsPixel(): PointF? {
         val b = imagem ?: return null
@@ -4520,6 +4576,8 @@ class MapaView(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (imagem == null) return true
+        // A touch gives control back immediately, including during signal recovery.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN || e.pointerCount > 1) acompanharGps(false)
 
         if(e.pointerCount>1||gestos.active) {
             // Finish an existing stroke, but never paint/erase just because the first finger landed.

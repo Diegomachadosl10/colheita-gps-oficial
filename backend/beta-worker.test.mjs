@@ -62,7 +62,7 @@ before(async()=>{
 });
 beforeEach(()=>{
   now=Date.now();sequence=0;docs=new Map();accounts=new Map();calls=[];sent=[];attempts=[];fcmError=null;failToken=null;
-  env={DM_AGRO_ENVIRONMENT:'beta',FIREBASE_BETA_SERVICE_ACCOUNT:secret};
+  env={DM_AGRO_ENVIRONMENT:'professional',FIREBASE_PROFESSIONAL_SERVICE_ACCOUNT:secret};
   worker=createBetaWorker({project:PROJECT,fetcher:fakeFetch,clock:()=>now});
   user(OWNER,{nome:'Administrador fictício'});user('op');user('supA',profile('supervisor','santo_inacio','A'));user('otherFront',profile('supervisor','colorado'));
   put('usuarios/prodOnly',profile('supervisor'));user('prodOnly',null);
@@ -73,13 +73,13 @@ async function jwt(uid,extra={}) {
   return unsigned+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(unsigned))).toString('base64url');
 }
 async function post(uid,path,data={},options={}) {
-  const start=calls.length;const response=await worker.fetch(new Request('https://dm-agro-beta.offline.workers.dev'+(options.rawPath?'':'/beta/v1')+path,
-    {method:'POST',headers:{Authorization:'Bearer '+(options.token||await jwt(uid,options.claims)), 'Content-Type':'application/json'},body:JSON.stringify({environment:'beta',protocol:PROTOCOL,...data})}),options.env||env);
+  const start=calls.length;const response=await worker.fetch(new Request('https://dm-agro-beta.offline.workers.dev'+(options.rawPath?'':'/professional/v1')+path,
+    {method:'POST',headers:{Authorization:'Bearer '+(options.token||await jwt(uid,options.claims)), 'Content-Type':'application/json'},body:JSON.stringify({environment:'professional',protocol:PROTOCOL,...data})}),options.env||env);
   return{status:response.status,data:await response.json(),used:calls.length-start};
 }
 async function device(uid,front='santo_inacio',label=uid) {
   const token='fictitious-fcm-token-'+label.padEnd(15,'0');const id=await hash(token);
-  beta(`dispositivos/${uid}/tokens/${id}`,{token,front,seen:now,environment:'beta'});beta(`vinculosTokens/${id}`,{uid,front,seen:now});return token;
+  beta(`dispositivos/${uid}/tokens/${id}`,{token,front,seen:now,environment:'professional'});beta(`vinculosTokens/${id}`,{uid,front,seen:now});return token;
 }
 async function record({id='issue',group='pendencias',uid='op',team='santo_inacio_C',version=1,...extra}={}) {
   const key=await hash('item|'+group+'|'+id);
@@ -94,11 +94,11 @@ async function finish(uid,event) {
 
 test('health identifies only the Beta protocol and never exposes its credential',async()=>{
   const response=await worker.fetch(new Request('https://offline.workers.dev/health'),env);const body=await response.json();
-  assert.equal(body.environment,'beta');assert.equal(body.protocol,1);assert.equal(body.workspace,ROOT);assert.equal(body.project,PROJECT);assert.equal(body.configured,true);
+  assert.equal(body.environment,'professional');assert.equal(body.protocol,1);assert.equal(body.workspace,ROOT);assert.equal(body.project,PROJECT);assert.equal(body.configured,true);
   assert.equal(body.notificationsOnly,true);assert.equal(calls.length,0);assert.equal(JSON.stringify(body).includes('PRIVATE KEY'),false);
 });
 test('legacy secrets, wrong projects and absent Beta configuration fail before any network request',async()=>{
-  for(const config of [{DM_AGRO_ENVIRONMENT:'beta',FIREBASE_SERVICE_ACCOUNT:secret},{...env,DM_AGRO_ENVIRONMENT:'production'},{...env,FIREBASE_BETA_SERVICE_ACCOUNT:JSON.stringify({...JSON.parse(secret),project_id:'demo-other-project'})}]) {
+  for(const config of [{DM_AGRO_ENVIRONMENT:'professional',FIREBASE_SERVICE_ACCOUNT:secret},{...env,DM_AGRO_ENVIRONMENT:'production'},{...env,FIREBASE_PROFESSIONAL_SERVICE_ACCOUNT:JSON.stringify({...JSON.parse(secret),project_id:'demo-other-project'})}]) {
     assert.equal((await post('supA','/devices/register',{token:'fictitious-valid-token-12345'},{env:config})).status,503);
   }
   assert.equal(calls.length,0);
@@ -135,7 +135,7 @@ test('all shifts of the same front receive records; another front and the author
   const own=await device(OWNER);const same=await device('supA');await device('otherFront','colorado');await device('op');
   const event=await record();await finish('op',event);
   assert.deepEqual(sent.map(m=>m.token).sort(),[own,same].sort());
-  assert.ok(sent.every(m=>m.data.environment==='beta'&&m.data.protocol==='1'&&m.data.workspace===ROOT&&m.data.team==='santo_inacio_C'&&m.android.priority==='HIGH'&&!m.notification));
+  assert.ok(sent.every(m=>m.data.environment==='professional'&&m.data.protocol==='1'&&m.data.workspace===ROOT&&m.data.team==='santo_inacio_C'&&m.android.priority==='HIGH'&&!m.notification));
   assert.ok(sent.every(m=>m.data.body.includes('Revisar rolamento')));
   const contract=JSON.parse(readFileSync(new URL('../app/src/test/resources/beta-notification.json',import.meta.url),'utf8'));
   assert.deepEqual(sent.find(m=>m.data.targetUid==='supA').data,contract);

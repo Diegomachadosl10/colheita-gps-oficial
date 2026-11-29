@@ -24,7 +24,7 @@ class BetaWorkspaceTest {
         beta.prefs("registros_v3").edit().putString("pendencias","synthetic-beta-data").commit()
         beta.file("mapas/original.pdf").apply {parentFile!!.mkdirs();writeText("beta-only")}
         assertEquals("real-data-sentinel",stable.getString("pendencias",null));assertEquals("original-sentinel",file.readText())
-        assertEquals("ambientes/beta/usuarios",BetaWorkspace.path("usuarios"))
+        assertEquals("ambientes/professional/usuarios",BetaWorkspace.path("usuarios"))
         assertFalse(BetaWorkspace.notificationsReady);assertFalse(BetaWorkspace.credentialChangesReady)
         assertThrows(IllegalArgumentException::class.java){BetaWorkspace.path("../usuarios")}
     }

@@ -2,7 +2,7 @@ import {before,after,beforeEach,test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,updateDoc,getDoc,getDocs,deleteDoc,collection,query,where,serverTimestamp} from 'firebase/firestore';
-const root='ambientes/beta';
+const root='ambientes/professional';
 const owner='Z8zjZP3iWjRSD6imwiDO4VLboOY2';
 const team='santo_inacio_A';
 let env;

@@ -117,8 +117,8 @@ service cloud.firestore {
       allow create, update, delete: if principal();
     }
     // Single-organisation Beta namespace. No production profile confers Beta approval.
-    match /ambientes/beta {
-      function betaProfile() { return get(/databases/$(database)/documents/ambientes/beta/usuarios/$(request.auth.uid)).data; }
+    match /ambientes/professional {
+      function betaProfile() { return get(/databases/$(database)/documents/ambientes/professional/usuarios/$(request.auth.uid)).data; }
       function betaApproved() { return logado() && betaProfile().status == 'aprovado'
         && betaProfile().papel in ['supervisor','operador','funcionario','tratorista','ajudante']; }
       function betaMember(e) { return betaApproved() && e == betaProfile().frenteId + '_' + betaProfile().turno; }
@@ -160,7 +160,7 @@ service cloud.firestore {
         && d.url.matches('https://([a-z0-9]+-)*beta(-[a-z0-9]+)*[.][a-z0-9-]+[.]workers[.]dev/?'); }
       match /configuracao/{id} {
         allow get: if logado() && (id == 'equipes' || (principal() && id != 'servico')
-          || (id == 'servico' && (!exists(/databases/$(database)/documents/ambientes/beta/configuracao/servico) || betaService(resource.data))));
+          || (id == 'servico' && (!exists(/databases/$(database)/documents/ambientes/professional/configuracao/servico) || betaService(resource.data))));
         allow create, update: if id == 'servico' && principal() && betaService(request.resource.data);
         allow delete: if false;
       }
@@ -198,7 +198,7 @@ service cloud.firestore {
           && d.dados.get('dataConclusao','').size() > 0); }
       match /equipes/{e}/registros/{id} {
         allow get: if logado() && (betaManager(e) || betaMember(e))
-          && (!exists(/databases/$(database)/documents/ambientes/beta/equipes/$(e)/registros/$(id)) || betaRead(e,resource.data));
+          && (!exists(/databases/$(database)/documents/ambientes/professional/equipes/$(e)/registros/$(id)) || betaRead(e,resource.data));
         allow list: if logado() && betaRead(e,resource.data);
         allow create: if logado() && betaValid(e,request.resource.data) && betaCreate(e,request.resource.data)
           && betaClose(request.resource.data) && request.resource.data.autorUid == request.auth.uid && request.resource.data.versao == 1;

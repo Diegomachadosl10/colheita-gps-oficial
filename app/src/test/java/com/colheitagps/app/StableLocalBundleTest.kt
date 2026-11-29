@@ -100,7 +100,7 @@ class StableLocalBundleTest {
         val inventory=StableLocalInventory(app);var captures=0
         val racing=StableLocalBundle(app) {who,which->if(++captures==2) photo.writeText("CHANGED");inventory.capture(who,which)}
         assertThrows(IllegalArgumentException::class.java) {racing.create(access,team)}
-        val root=File(app.noBackupFilesDir,"beta_transition")
+        val root=File(app.noBackupFilesDir,"professional_transition")
         assertTrue(root.walkTopDown().none {it.isFile});assertEquals("CHANGED",photo.readText())
         photo.delete()
         assertThrows(IllegalArgumentException::class.java) {StableLocalBundle(app).create(access,team)}
@@ -172,10 +172,10 @@ class StableLocalBundleTest {
     @Test fun symlinksCannotRedirectCheckpointStorageOrRecovery() {
         val access=actor();rows(JSONObject().put("id","one"))
         val external=File(app.cacheDir,"outside").apply {mkdirs()}
-        Files.createSymbolicLink(File(app.noBackupFilesDir,"beta_transition").toPath(),external.toPath())
+        Files.createSymbolicLink(File(app.noBackupFilesDir,"professional_transition").toPath(),external.toPath())
         assertThrows(IllegalArgumentException::class.java) {StableLocalBundle(app).create(access,team)}
         assertTrue(external.listFiles().orEmpty().isEmpty())
-        Files.delete(File(app.noBackupFilesDir,"beta_transition").toPath())
+        Files.delete(File(app.noBackupFilesDir,"professional_transition").toPath())
         val bundle=StableLocalBundle(app);val receipt=bundle.create(access,team)
         val outside=File(external,"outside.zip").apply {writeBytes(receipt.archive.readBytes())};val bytes=outside.readBytes()
         assertTrue(receipt.archive.delete());Files.createSymbolicLink(receipt.archive.toPath(),outside.toPath())

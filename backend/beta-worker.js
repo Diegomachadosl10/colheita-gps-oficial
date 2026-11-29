@@ -3,10 +3,10 @@
  */
 export const PROJECT = 'dm-agro-c0e04';
 export const OWNER = 'Z8zjZP3iWjRSD6imwiDO4VLboOY2';
-export const ROOT = 'ambientes/beta';
+export const ROOT = 'ambientes/professional';
 export const PROTOCOL = 1;
 export const VERSION = 'beta-1.0.0';
-const PREFIX = '/beta/v1';
+const PREFIX = '/professional/v1';
 const FRONTS = ['santo_inacio','santa_ines','itororo','cafeara','lupionopolis','colorado','sandovalina','jardim_olinda','itaguaje'];
 const LEAVES = ['operador','funcionario','tratorista','ajudante'];
 const GROUPS = {pendencias:'Nova pendência',ocorrencias_campo:'Nova ocorrência de campo',estoques_salvos:'Novo estoque',historico_estoque:'Movimentação de estoque',relatorios_turno:'Novo relatório de turno',caminhoes:'Novo registro de caminhão',movimentos:'Nova movimentação',historico_os:'Ordem de serviço atualizada'};
@@ -58,8 +58,8 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
   const hash=async v=>[...new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',new TextEncoder().encode(v)))].map(x=>x.toString(16).padStart(2,'0')).join('');
   let oauthCache,keyCache;
   function config(env) {
-    check(env.DM_AGRO_ENVIRONMENT==='beta','Configure o ambiente Beta do serviço',503);
-    let sa;try{sa=JSON.parse(env.FIREBASE_BETA_SERVICE_ACCOUNT||'');}catch{throw new Failure(503,'Configure a credencial exclusiva do serviço Beta');}
+    check(env.DM_AGRO_ENVIRONMENT==='professional','Configure o ambiente Beta do serviço',503);
+    let sa;try{sa=JSON.parse(env.FIREBASE_PROFESSIONAL_SERVICE_ACCOUNT||'');}catch{throw new Failure(503,'Configure a credencial exclusiva do serviço Beta');}
     check(sa.project_id===project&&typeof sa.client_email==='string'&&sa.client_email.length>3&&typeof sa.private_key==='string'&&sa.private_key.includes('BEGIN PRIVATE KEY'),'Credencial Beta incompleta ou de outro projeto',503);
     return sa;
   }
@@ -67,7 +67,7 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     let calls=0;const signal=AbortSignal.timeout(25000);
     const network=async(url,init={})=>{check(++calls<=45,'Envio aguardando continuação',503);return fetcher(url,{...init,redirect:'error',signal});};
     async function oauth() {
-      if(oauthCache?.credential===env.FIREBASE_BETA_SERVICE_ACCOUNT&&oauthCache.until>clock()+60000)return oauthCache.value;
+      if(oauthCache?.credential===env.FIREBASE_PROFESSIONAL_SERVICE_ACCOUNT&&oauthCache.until>clock()+60000)return oauthCache.value;
       const key=await cryptoImpl.subtle.importKey('pkcs8',un64(sa.private_key.replace(/-----[^-]+-----|\s/g,'')),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
       const now=Math.floor(clock()/1000);
       const unsigned=encoded({alg:'RS256',typ:'JWT'})+'.'+encoded({iss:sa.client_email,scope:'https://www.googleapis.com/auth/cloud-platform',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
@@ -75,7 +75,7 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
       const response=await network('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt})});
       check(response.ok,'Não foi possível autorizar o serviço Beta',503);const result=await readJson(response.body,256000,503);
       check(typeof result.access_token==='string'&&Number.isFinite(result.expires_in),'Resposta de autorização inválida',503);
-      oauthCache={credential:env.FIREBASE_BETA_SERVICE_ACCOUNT,value:result.access_token,until:clock()+result.expires_in*1000};return result.access_token;
+      oauthCache={credential:env.FIREBASE_PROFESSIONAL_SERVICE_ACCOUNT,value:result.access_token,until:clock()+result.expires_in*1000};return result.access_token;
     }
     async function google(url,method='GET',body,missing=false) {
       const response=await network(url,{method,headers:{Authorization:'Bearer '+await oauth(),'Content-Type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{})});
@@ -139,8 +139,8 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     }
     async function send(device,uid,payload) {
       const tokenHash=device.name.split('/').pop();const owner=await get(`vinculosTokens/${tokenHash}`);
-      if(owner?.data.uid!==uid||device.data.environment!=='beta'||!tokenValid(device.data.token)||await hash(device.data.token)!==tokenHash)return false;
-      const response=await network(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+await oauth(),'Content-Type':'application/json'},body:JSON.stringify({message:{token:device.data.token,data:{...payload,environment:'beta',protocol:String(PROTOCOL),workspace:ROOT,targetUid:uid},android:{priority:'HIGH',ttl:'3600s'}}})});
+      if(owner?.data.uid!==uid||device.data.environment!=='professional'||!tokenValid(device.data.token)||await hash(device.data.token)!==tokenHash)return false;
+      const response=await network(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+await oauth(),'Content-Type':'application/json'},body:JSON.stringify({message:{token:device.data.token,data:{...payload,environment:'professional',protocol:String(PROTOCOL),workspace:ROOT,targetUid:uid},android:{priority:'HIGH',ttl:'3600s'}}})});
       if(response.ok)return true;
       let error={};try{error=await readJson(response.body,256000,503);}catch{ /* Keep device on ambiguous failures. */ }
       if(error.error?.details?.some(detail=>detail.errorCode==='UNREGISTERED')) {
@@ -218,13 +218,13 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     const url=new URL(request.url);
     if(url.pathname==='/health'&&request.method==='GET') {
       let configured=false;try{config(env);configured=true;}catch{ /* Readiness is not an FCM delivery test. */ }
-      return{ok:true,project,workspace:ROOT,environment:'beta',protocol:PROTOCOL,serviceVersion:VERSION,configured,notificationsOnly:true};
+      return{ok:true,project,workspace:ROOT,environment:'professional',protocol:PROTOCOL,serviceVersion:VERSION,configured,notificationsOnly:true};
     }
     const routes=['/devices/register','/devices/unregister','/devices/test','/events/notify'];
     const path=url.pathname.startsWith(PREFIX)?url.pathname.slice(PREFIX.length):'';
     check(routes.includes(path),'Rota Beta indisponível',404);check(request.method==='POST','Método indisponível',405);
     const sa=config(env);const size=request.headers.get('Content-Length');check(size===null||/^\d+$/.test(size)&&Number(size)<=12000,'Pedido acima do limite',413);
-    const body=await readJson(request.body,12000);check(body&&typeof body==='object'&&!Array.isArray(body)&&body.environment==='beta'&&body.protocol===PROTOCOL,'Protocolo Beta obrigatório',400);
+    const body=await readJson(request.body,12000);check(body&&typeof body==='object'&&!Array.isArray(body)&&body.environment==='professional'&&body.protocol===PROTOCOL,'Protocolo Beta obrigatório',400);
     const keys=path==='/events/notify'?['environment','protocol','kind','uid','team','key','revision']:['environment','protocol','token','front'];
     check(Object.keys(body).every(k=>keys.includes(k)),'Campo de pedido inválido',400);
     const api=apiFor(env,sa);const actor=await api.identity(request);
@@ -235,14 +235,14 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
       const front=actor.uid===OWNER?body.front:actor.profile.frenteId;check(FRONTS.includes(front),'Escolha a frente de notificações',400);
       if(actor.uid!==OWNER&&body.front!==undefined)check(body.front===front,'Frente não autorizada');
       await api.put(`vinculosTokens/${key}`,{uid:actor.uid,front,seen:clock()});
-      await api.put(devicePath,{token:body.token,front,seen:clock(),environment:'beta'});return{ok:true};
+      await api.put(devicePath,{token:body.token,front,seen:clock(),environment:'professional'});return{ok:true};
     }
     const device=await api.get(devicePath);const owner=await api.get(`vinculosTokens/${key}`);
     if(path==='/devices/unregister') {
       if(owner?.data.uid===actor.uid)await api.remove(`vinculosTokens/${key}`,owner.updateTime);
       if(device)await api.remove(devicePath,device.updateTime);return{ok:true};
     }
-    check(device&&owner?.data.uid===actor.uid&&device.data.token===body.token&&device.data.environment==='beta','Ative os avisos neste aparelho antes de testar',400);
+    check(device&&owner?.data.uid===actor.uid&&device.data.token===body.token&&device.data.environment==='professional','Ative os avisos neste aparelho antes de testar',400);
     check(FRONTS.includes(device.data.front)&&(actor.uid===OWNER||device.data.front===actor.profile.frenteId),'Frente não autorizada');
     check(!device.data.testAt||device.data.testAt<=clock()-30000,'Aguarde 30 segundos antes de testar novamente',429);
     const testedDevice=await api.put(devicePath,{testAt:clock()},device.updateTime,true);
@@ -252,8 +252,8 @@ export function createBetaWorker({project=PROJECT,fetcher=(...args)=>fetch(...ar
     return{ok:true,acceptedByFcm:true,message:'O Firebase aceitou o teste. Confira se o Android exibiu a notificação.'};
   }
   return{async fetch(request,env={}) {
-    try{return Response.json({environment:'beta',protocol:PROTOCOL,...await route(request,env)},{headers:{'Cache-Control':'no-store'}});}
-    catch(error){return Response.json({ok:false,environment:'beta',protocol:PROTOCOL,message:error instanceof Failure?error.message:'O serviço Beta não conseguiu concluir o pedido.'},{status:error instanceof Failure?error.status:503,headers:{'Cache-Control':'no-store'}});}
+    try{return Response.json({environment:'professional',protocol:PROTOCOL,...await route(request,env)},{headers:{'Cache-Control':'no-store'}});}
+    catch(error){return Response.json({ok:false,environment:'professional',protocol:PROTOCOL,message:error instanceof Failure?error.message:'O serviço Beta não conseguiu concluir o pedido.'},{status:error instanceof Failure?error.status:503,headers:{'Cache-Control':'no-store'}});}
   }};
 }
 export default createBetaWorker();
