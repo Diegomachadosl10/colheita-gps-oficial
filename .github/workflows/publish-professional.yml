@@ -17,8 +17,11 @@ jobs:
   validate:
     if: github.ref == 'refs/heads/dm-agro-professional-novo'
     uses: ./.github/workflows/beta-audit.yml
-  publish:
+  smoke:
     needs: validate
+    uses: ./.github/workflows/professional-smoke.yml
+  publish:
+    needs: [validate, smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
