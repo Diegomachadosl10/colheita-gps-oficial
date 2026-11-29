@@ -99,7 +99,8 @@ class ToolScreensLayoutTest {
         val menu=ShadowPopupMenu.getLatestPopupMenu().menu
         assertTrue(menu.performIdentifierAction(2,0))
         val labels=views(a.window.decorView).filterIsInstance<TextView>().map {it.text.toString()}
-        assertTrue(labels.containsAll(listOf("Verificar atualização","Registros excluídos","Sincronização","Gerenciar frentes","Privacidade e uso dos dados")))
+        assertTrue(labels.containsAll(listOf("Verificar atualização","Registros excluídos","Sincronização","Privacidade e uso dos dados")))
+        assertFalse(labels.contains("Gerenciar frentes"))
         assertFalse("Avisos indisponíveis não devem aparecer como ação utilizável",labels.contains("Notificações"))
         call(a,"estoque");assertEquals(listOf("Tema do aplicativo","Configurações","Sair da conta"),openMenu())
         call(a,"pendencias");assertEquals(listOf("Compartilhar imagem","Enviar em PDF","Tema do aplicativo","Configurações","Sair da conta"),openMenu())

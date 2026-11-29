@@ -1,5 +1,9 @@
 # Novo DM AGRO Professional — Beta gratuita
 
+- Orientação mais recente de Diego em 29/11: uso pessoal da Beta; retirar seleção/troca de frente. A empresa impediu a distribuição. Não retomar publicações para todos. Diego desistiu da alteração de visibilidade e pediu manter o repositório aberto; não continuar solicitando essa configuração.
+- Distribuição antiga aposentada: 33 releases (31 antigas e duas Professional) foram retiradas da publicação para rascunhos recuperáveis, e os quatro publicadores foram pausados. Preservar Firebase, arquivos locais, código histórico e o backup privado da assinatura. Aposentar o app antigo não autoriza apagar banco/autenticação compartilhados ou remover aplicativos dos celulares à distância.
+- Nesta etapa, entregar a atualização pessoal da Beta com o mesmo applicationId e certificado permanente. Não reativar feeds ou publicações públicas sem nova autorização. Preferir entrega privada do APK. O repositório aberto continua expondo código e histórico; não afirmar que ele está privado.
+
 - Em 29/11/2026 Diego autorizou explicitamente outro aplicativo com assinatura própria e começo do zero, sem importar dados antigos. Pediu as funcionalidades e o visual profissional combinados. Somente nesta branch, essa autorização substitui as restrições antigas de conservar applicationId/certificado e migrar registros.
 - Trabalhar em /workspace/dm-agro-novo, branch dm-agro-professional-novo, baseada no código testado da Professional Beta. Preservar dm-agro-login, dm-agro-professional-beta e fix/gps-mapas-campo. Não publicar no canal de atualização do app antigo.
 - Identidade nova: com.dmagro.operacional, nome visível DM AGRO Beta, versão inicial 1.0.0-beta.1/código 1. Reaproveitar código não autoriza importar preferências, mapas, aprovações ou registros antigos.

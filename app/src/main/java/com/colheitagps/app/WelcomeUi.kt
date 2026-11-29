@@ -30,12 +30,12 @@ internal object WelcomeUi {
         ui.add(reading,ui.text(verse.text,19f,ui.dark).apply { setTextIsSelectable(true) },10)
         ui.add(reading,ui.text(verse.reference,14f,ui.green,true),8)
         ui.button(root,"Entrar") { login() }.apply { background=ui.background(palette.primary,16);setTextColor(Color.WHITE) }
-        ui.button(root,"Solicitar acesso",true) { register() }.apply {
+        if(!BetaWorkspace.personalUse) ui.button(root,"Solicitar acesso",true) { register() }.apply {
             background=ui.background(Color.TRANSPARENT,16).apply { setStroke(ui.dp(1),palette.accent) };setTextColor(palette.accent)
         }
         ui.button(root,"Sobre o aplicativo",true) {
             AlertDialog.Builder(activity).setTitle("DM AGRO Professional")
-                .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\nEntre com matrícula e senha ou solicite seu acesso. Operadores aguardam aprovação da própria equipe; supervisores aguardam aprovação de Diego Machado.\n\nCriado por Diego Machado.")
+                .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\n"+(if(BetaWorkspace.personalUse) "Versão de uso pessoal. Entre com sua conta existente; seus registros abrem diretamente, sem escolher uma frente." else "Entre com matrícula e senha ou solicite seu acesso.")+"\n\nCriado por Diego Machado.")
                 .setPositiveButton("Entendi",null).show()
         }.apply { background=ui.background(Color.TRANSPARENT);setTextColor(palette.accent) }
         ui.add(root,ui.text("Criado por Diego Machado",12f,palette.muted).apply { gravity=Gravity.CENTER },12)

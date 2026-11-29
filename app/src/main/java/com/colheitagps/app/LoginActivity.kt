@@ -142,7 +142,7 @@ class LoginActivity : Activity() {
         connectionMessage=ui.text("").apply {visibility=View.GONE}
         ui.add(card,connectionMessage!!,8)
         ui.button(card, "Verificar atualização", true) { startActivity(Intent(this, UpdateActivity::class.java)) }
-        ui.button(card, "Solicitar acesso", true) { if (!busy) register() }
+        if(!BetaWorkspace.personalUse) ui.button(card, "Solicitar acesso", true) { if (!busy) register() }
         ui.button(card, "Recuperar senha", true) {
             if (!busy) {
                 val email = id.text.toString().trim()
@@ -207,6 +207,7 @@ class LoginActivity : Activity() {
         ui.button(card,"Voltar ao login",true) {if(!busy) login()}
     }
     private fun register(existing: Boolean = false) {
+        if(BetaWorkspace.personalUse) {notice("Esta Beta é de uso pessoal. Entre com sua conta existente; não é necessário cadastrar uma frente.");return}
         if(!existing) {createAccess();return}
         if(auth.currentUser==null) {login();return}
         val card = page(if (existing) "Concluir cadastro" else "Criar conta",

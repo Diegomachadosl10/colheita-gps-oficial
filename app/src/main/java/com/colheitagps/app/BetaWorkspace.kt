@@ -7,6 +7,7 @@ internal object BetaWorkspace {
     const val SUBTITLE = "Gestão Operacional Agrícola"
     const val ROOT = "ambientes/professional"
     const val LOCAL = "professional"
+    const val personalUse = true
     val notificationsReady = false
     val credentialChangesReady = false
     fun path(relative: String): String {

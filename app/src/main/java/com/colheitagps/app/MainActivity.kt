@@ -117,6 +117,7 @@ class MainActivity : Activity() {
             val team=target.optString("team")
             if(target.optString("uid")==access.uid&&team.substringBeforeLast('_') in TeamPolicy.fronts&&team.substringAfterLast('_') in TeamPolicy.shifts&&access.mayUse(team)) {openTeam(access,team);return}
         }
+        if(BetaWorkspace.personalUse) {openTeam(access,PersonalWorkspace.resolve(applicationContext,access));return}
         if (!access.manages) { openTeam(access, access.team!!); return }
         val ids = TeamPolicy.fronts.keys.flatMap { f -> TeamPolicy.shifts.map { "${f}_$it" } }.filter(access::mayUse)
         AlertDialog.Builder(this).setTitle("Qual equipe deseja acompanhar?")
@@ -125,6 +126,7 @@ class MainActivity : Activity() {
     }
     private fun openTeam(access: TeamAccess, id: String) {
         require(access.mayUse(id)) { "Frente não autorizada" }
+        if(BetaWorkspace.personalUse) PersonalWorkspace.remember(applicationContext,access,id)
         assistedDraft=null;assistantVoiceInput=null;assistantVoiceSession=""
         notificationRoute=null;notificationResolving=false
         if(teamStore?.team!=id||teamAccess?.uid!=access.uid) {buscaEstoque="";buscaEquipamento="";buscaMapas="";filtroParadaChuva=false}
@@ -1052,7 +1054,7 @@ class MainActivity : Activity() {
         coluna.addView(botao("Organizar início") {organizarInicio()})
         coluna.addView(botao("Verificar atualização") {startActivity(Intent(this,UpdateActivity::class.java))})
         coluna.addView(botao("Enviar sugestão ou comunicar erro") {enviarFeedback()})
-        if(teamAccess?.primary==true) coluna.addView(botao("Gerenciar frentes") {catalogoFrentes()})
+        if(!BetaWorkspace.personalUse&&teamAccess?.primary==true) coluna.addView(botao("Gerenciar frentes") {catalogoFrentes()})
         if(podeGerenciar()&&BetaWorkspace.notificationsReady) coluna.addView(botao("Notificações") {startActivity(Intent(this,NotificationSettingsActivity::class.java))})
         if(podeGerenciar()) {
             coluna.addView(secao("Registros"))
@@ -1087,12 +1089,12 @@ class MainActivity : Activity() {
 
         val teamPanel=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(8),0,dp(8))}
         val teamInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        teamInfo.addView(ui.text(TeamPolicy.label(store.team), 16f, bold = true))
+        teamInfo.addView(ui.text(if(BetaWorkspace.personalUse) "Uso pessoal" else TeamPolicy.label(store.team), 16f, bold = true))
         syncLabel = ui.text("● ${DashboardUi.status(syncMessage)}", 13f, ui.mint).also {
             it.setPadding(0, dp(7), 0, 0); it.setOnClickListener { syncDetails() }; teamInfo.addView(it)
         }
         teamPanel.addView(teamInfo, LinearLayout.LayoutParams(0, -2, 1f))
-        if (access.manages) teamPanel.addView(ui.text("Trocar", 14f, ui.mint, true).apply {
+        if (!BetaWorkspace.personalUse&&access.manages) teamPanel.addView(ui.text("Trocar", 14f, ui.mint, true).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, 0, 0)
             contentDescription = "Trocar equipe"; setOnClickListener { chooseTeam(access) }
         })
@@ -1110,7 +1112,7 @@ class MainActivity : Activity() {
             metrics.add(DashboardUi.Metric("Produtividade",summary.weightedYield?.let {"${OperationalIndicators.label(it)} t/ha"}?:"—",
                 if(summary.comparableLots==0) "Sem dados para calcular" else "Ponderada pela área dos lotes") {indicadores()})
         }
-        coluna.addView(ui.text("Visão da equipe",17f,bold=true).apply {setPadding(0,dp(20),0,0)})
+        coluna.addView(ui.text(if(BetaWorkspace.personalUse) "Meus indicadores" else "Visão da equipe",17f,bold=true).apply {setPadding(0,dp(20),0,0)})
         ui.metrics(coluna,metrics)
         val verse=DailyVerse.forDate()
         val overview=LinearLayout(this).apply {orientation=if(resources.configuration.fontScale>=1.45f||resources.configuration.screenWidthDp<360) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL;isBaselineAligned=false}
@@ -1137,7 +1139,7 @@ class MainActivity : Activity() {
         ui.grid(coluna, ordered)
         coluna.addView(overview,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(20)})
         coluna.addView(ui.text("Desenvolvido por Diego Machado • Beta gratuita",12f,ui.mint).apply {setPadding(0,dp(16),0,0)})
-        if (access.manages) coluna.addView(ui.panel { startActivity(Intent(this, AdminActivity::class.java)) }.apply {
+        if (!BetaWorkspace.personalUse&&access.manages) coluna.addView(ui.panel { startActivity(Intent(this, AdminActivity::class.java)) }.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(FieldIconView(this@MainActivity, FieldIcon.PEOPLE), LinearLayout.LayoutParams(dp(36), dp(36)))
             addView(LinearLayout(this@MainActivity).apply {
@@ -1171,12 +1173,13 @@ class MainActivity : Activity() {
             DashboardUi.Tile("Passagem de turno", FieldIcon.ORDER, { passagemTurno() }),
             DashboardUi.Tile("Calendário", FieldIcon.CALENDAR, { calendario() })
         ))
-        if(access.manages) tiles.add(DashboardUi.Tile("Equipes",FieldIcon.PEOPLE,{equipes()}))
+        if(!BetaWorkspace.personalUse&&access.manages) tiles.add(DashboardUi.Tile("Equipes",FieldIcon.PEOPLE,{equipes()}))
         tiles.add(DashboardUi.Tile("Configurações",FieldIcon.HISTORY,{configuracoes()}))
         return tiles
     }
 
     private fun equipes() {
+        if(BetaWorkspace.personalUse) {inicio();return}
         if(!exigirGestor()) return
         val access=teamAccess?:return
         val column=pagina("Equipes")
@@ -1194,6 +1197,7 @@ class MainActivity : Activity() {
     }
 
     private fun catalogoFrentes() {
+        if(BetaWorkspace.personalUse) {inicio();return}
         if(!acessoConfirmado||teamAccess?.primary!=true) return
         val session=chaveSessao()
         val column=pagina("Frentes de serviço")

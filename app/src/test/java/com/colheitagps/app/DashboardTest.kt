@@ -34,14 +34,15 @@ class DashboardTest {
         assertTrue(labels.contains("DM AGRO IA"))
         for(title in listOf("Estoque","Ordens de serviço","Relatórios","Caminhões","Calendário","Gerenciar usuários","Sair da conta")) assertFalse(title,labels.contains(title))
     }
-    @Test fun supervisorDashboardPreservesToolsAndSwitchesOnlyWithinItsFront() {
+    @Test fun supervisorToolsRemainAvailableWithoutTeamControlsInThePersonalBuild() {
         val labels=texts(home("supervisor").window.decorView)
-        for(title in listOf("Estoque","Ordens de serviço","Caminhões","Calendário","Relatórios","Indicadores","Aprovar minha equipe")) assertTrue(title,labels.contains(title))
-        assertTrue(labels.contains("Trocar"))
+        for(title in listOf("Estoque","Ordens de serviço","Caminhões","Calendário","Relatórios","Indicadores")) assertTrue(title,labels.contains(title))
+        for(title in listOf("Trocar","Equipes","Aprovar minha equipe")) assertFalse(title,labels.contains(title))
     }
-    @Test fun ownerDashboardHasTeamSwitcherAndTheNameNeverDefaultsToUsuario() {
+    @Test fun personalOwnerSeesRecordsDirectlyWithoutFrontOrUserManagement() {
         val labels=texts(home("administrador").window.decorView)
-        assertTrue(labels.contains("Trocar")); assertTrue(labels.contains("Gerenciar usuários"));assertTrue(labels.contains("Relatórios"));assertTrue(labels.contains("Indicadores"))
+        for(title in listOf("Trocar","Equipes","Gerenciar usuários","Gerenciar frentes")) assertFalse(title,labels.contains(title))
+        assertTrue(labels.contains("Uso pessoal"));assertTrue(labels.contains("Relatórios"));assertTrue(labels.contains("Indicadores"))
         assertEquals("Administrador",DashboardUi.name(TeamAccess(TeamPolicy.PRIMARY_ADMIN_UID,emptyMap())))
         assertEquals("Diego",DashboardUi.name(TeamAccess(TeamPolicy.PRIMARY_ADMIN_UID,emptyMap()),"Diego"))
     }

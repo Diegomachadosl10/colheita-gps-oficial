@@ -13,8 +13,8 @@ android {
         applicationId = "com.dmagro.operacional"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1 // New applicationId: independent installation and update history.
-        versionName = "1.0.0-beta.1"
+        versionCode = 2
+        versionName = "1.0.0-beta.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
