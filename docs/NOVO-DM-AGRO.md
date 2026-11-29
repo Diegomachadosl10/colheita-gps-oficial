@@ -29,7 +29,7 @@ O projeto Firebase pode reconhecer uma credencial de matrícula já existente no
 
 ## Validação e limites
 
-Execução [46275259084](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46275259084), commit `b1f6e0f`: 438 testes Android aprovados, sem falhas ou testes ignorados; quatro testes nativos Android API 35 aprovados; serviços e regras emuladas aprovados. Lint: nenhum erro fatal/erro; 139 avisos, principalmente internacionalização, gravação síncrona de preferências e alocações em desenho. Esses avisos não foram ocultados.
+Validação final [46277284843](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46277284843), commit `f03d485`: 438 testes Android aprovados, sem falhas ou testes ignorados; quatro testes nativos Android API 35 aprovados; 72 verificações de regras emuladas (28 estáveis, 28 de compatibilidade e 16 Professional) e 61 de serviços/publicação (18 estáveis, 22 Professional e 21 Python) aprovadas. Lint: nenhum erro fatal/erro; 139 avisos, principalmente internacionalização, gravação síncrona de preferências e alocações em desenho. Esses avisos não foram ocultados.
 
 As prévias visuais usam dados fictícios. Testes de localização injetam posições conhecidas e não substituem medição física do aparelho no campo. Nenhuma execução de emulador implanta regras ou comprova o login na infraestrutura real.
 
