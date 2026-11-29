@@ -1,6 +1,9 @@
 name: Novo DM AGRO - Candidato sem assinatura
 
 on:
+  push:
+    branches: [dm-agro-professional-novo]
+    paths: ['app/src/release/google-services.json']
   workflow_dispatch:
 
 permissions:

@@ -14,8 +14,19 @@ def module(name):
 prepare=module('prepare-professional')
 firebase=module('validate-professional-firebase')
 publisher=module('publish-professional')
+signer=module('sign-professional')
 
 class ProfessionalDeliveryTests(unittest.TestCase):
+    def test_signer_refuses_changed_or_already_signed_candidates_before_opening_the_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);apk=root/'candidate.apk';apk.write_bytes(b'fictional unsigned candidate')
+            data={'sourceCommit':'a'*40,'package':'com.dmagro.operacional','signed':False,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'size':apk.stat().st_size}
+            receipt=root/'candidate.json';receipt.write_text(json.dumps(data))
+            self.assertEqual(data,signer.check_candidate(apk,receipt))
+            for field,value in [('package','com.colheitagps.app'),('signed',True),('sha256','b'*64),('size',1),('sourceCommit','../unsafe')]:
+                receipt.write_text(json.dumps({**data,field:value}))
+                with self.assertRaises(ValueError):signer.sign(apk,receipt,root/'missing-private',root,root/'signed.apk')
+            self.assertFalse((root/'signed.apk').exists())
     def fake_tools(self,args,**kwargs):
         if 'aapt' in args[0]:
             return "package: name='com.dmagro.operacional' versionCode='1' versionName='1.0.0-beta.1'\nsdkVersion:'26'\n"
