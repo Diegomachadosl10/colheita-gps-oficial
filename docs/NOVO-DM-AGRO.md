@@ -14,6 +14,25 @@ Validação da Beta 2: [Actions 46309699540](https://github.com/Diegomachadosl10
 
 Autorização em 29/11/2026: novo aplicativo, nova assinatura permanente e início sem importar dados antigos. O código das funções já testadas serve de base; o aplicativo anterior e seus canais permanecem separados.
 
+## Atualização pessoal 1.0.0 — 30/11/2026
+
+O nome instalado passa a **DM AGRO**, versão `1.0.0`, código 3. Mantém pacote, certificado permanente, preferências e caminhos da Beta pessoal; não requer desinstalação. As frentes e os turnos deixam de aparecer nas ferramentas e nos compartilhamentos. Os identificadores internos permanecem para não romper dados locais ou sincronização; isso não é uma migração nem uma exclusão de registros.
+
+- Envios: mensagens, imagens e PDFs gerados ficam sem DM AGRO/Colheita GPS e sem agrupamentos de frente/turno. Tabelas antigas perdem somente as colunas de agrupamento, preservando o alinhamento das informações. O conteúdo original de mapas de terceiros não é adulterado.
+- Câmera: acesso nos formulários e pelo atalho Foto, captura em arquivo completo, correção da orientação e redução de resolução para limitar memória. A recompressão remove metadados de software/localização da captura. A galeria permite conferir e enviar fotos. O destino e o rascunho são guardados antes de abrir a câmera; cancelamento não apaga anexos existentes.
+- Mapas: toque para marcar contornos, ferramentas Mover/Pintar/Desfazer/Refazer, cor e transparência em uma única confirmação. Contornos novos incompletos têm rascunho recuperável; traçados cruzados ou degenerados são recusados. A edição preserva polígonos vizinhos e mantém a área original salva até a confirmação. Coordenadas/georreferência não são modificadas.
+- GPS: com permissão precisa previamente concedida, antecipa a busca por satélite durante até dois minutos em primeiro plano. Ao abrir o mapa, continua a mesma busca; a tela permanece acordada. Uma posição antiga aparece como referência antiga, sem ser tratada como posição atual. Reiniciar a busca é explícito, e sair do app interrompe o receptor. O aviso de privacidade explica esse uso.
+- Visual: azul-petróleo e areia, modo escuro preservado, atalhos Mapa/Pendência/Foto e ferramentas antes do resumo. Estoque e pendências mantêm os registros anteriores.
+- Registros diários: caminhões usam data de chegada/saída e histórico, sem reiniciar no limite de turno; veículos aguardando continuam visíveis. Chuva e relatórios usam títulos sem turnos.
+
+A validação automatizada não mede o tempo real de aquisição de satélites no celular de Diego. A primeira posição ainda depende do receptor, da permissão precisa e de céu visível; funcionamento offline não significa localização instantânea. A instalação física desta atualização também precisa ser distinguida da comparação automatizada de pacote, versão e certificado.
+
+Validação do código `9ca0cc00c893d9de69e0faf5c1ac9087c2326043`: [auditoria 46512159146](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46512159146) integralmente aprovada. Foram 478 testes automatizados sem falhas, erros ou ignorados e cinco testes nativos Android API 35 aprovados, incluindo a normalização de JPEG com orientação EXIF. Lint: zero erros e 144 avisos, mantidos no relatório. As prévias claras/escuras e a imagem de pendência sem marca foram conferidas visualmente; usam dados fictícios. Regras em emuladores isolados e verificações de serviços também passaram, sem alterar o Firebase real.
+
+O [candidato 46512288980](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46512288980) também terminou aprovado. O APK foi assinado localmente com o certificado permanente, conferido por pacote, código 3, versão 1.0.0, nome DM AGRO e ausência de modo debug. Foi entregue no Drive com permissão exclusiva de proprietário; o arquivo remoto foi baixado novamente e conferido por tamanho, SHA-256 e certificado. SHA-256 do APK: `6683a9715885f8c8ac6ed4cdf5f4f30b84cac9661a0d4e9730612a8ffe7c0e43`; tamanho: 10.378.396 bytes. A assinatura coincide com a Beta pessoal de código 2. Nenhum APK novo, link privado ou material de assinatura acompanha o Git.
+
+Esta entrega permanece pessoal, sem reativar feeds ou releases públicos. Os registros de publicação inicial mais abaixo são históricos.
+
 ## Identidade e assinatura
 
 - Pacote novo: com.dmagro.operacional.
