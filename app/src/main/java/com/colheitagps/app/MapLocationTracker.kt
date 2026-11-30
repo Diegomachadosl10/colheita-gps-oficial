@@ -138,7 +138,7 @@ internal class MapLocationTracker(
         }
         checkProvider()
         if (permitted() && enabled()) try {
-            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { fixes.seedLastKnown(it) }
+            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { if(!fixes.accept(it)) fixes.seedLastKnown(it) }
         } catch (_: SecurityException) { } catch (_: IllegalArgumentException) { }
         publish()
         handler.postDelayed(tick, 2_000L)

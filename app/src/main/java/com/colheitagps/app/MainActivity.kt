@@ -327,10 +327,11 @@ class MainActivity : Activity() {
         if(mapa==null) syncUiHandler.postDelayed(encerrarPreparoGps,(gpsWarmupDeadline-SystemClock.elapsedRealtime()).coerceAtLeast(1))
     }
     private fun estadoGps() {
-        val text=texto(gpsMessage+"\n\nA localização vem dos satélites e funciona sem internet. Na primeira busca, fique a céu aberto. Uma posição antiga permanece indicada como antiga, sem fingir que é atual.",15f).apply {setPadding(dp(20),dp(14),dp(20),dp(14))}
+        val battery=if((getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode==true) "\nEconomia de bateria ativa: ela pode atrasar a busca por satélites." else ""
+        val text=texto(gpsMessage+battery+"\n\nA localização vem dos satélites e funciona sem internet. Na primeira busca, fique a céu aberto. Uma posição antiga permanece indicada como antiga, sem fingir que é atual.",15f).apply {setPadding(dp(20),dp(14),dp(20),dp(14))}
         gpsDialogStatus=text
         val dialog=AlertDialog.Builder(this).setTitle("Sinal GPS").setView(text).setPositiveButton("Fechar",null)
-            .setNeutralButton("Reiniciar busca") {_,_->gpsTracker?.restart()}
+            .setNeutralButton("Reiniciar busca") {_,_->iniciarGps();gpsTracker?.restart()}
             .setNegativeButton("Ajustes do celular") {_,_->startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))}.create()
         dialog.setOnDismissListener {gpsDialogStatus=null};dialog.show()
     }
@@ -1481,7 +1482,7 @@ class MainActivity : Activity() {
         column.addView(texto(TeamPolicy.label(teamStore!!.team),16f,palette.accent))
         column.addView(botao("+ Novo relatório") {editarRelatorioTurno(-1)})
         val rows=FieldReports.rows(dados(ShiftReports.GROUP)).asReversed()
-        relatorioAtual={relatorioGrupo("Relatórios de turno",ShiftReports.GROUP,FieldReports.rows(dados(ShiftReports.GROUP)))}
+        relatorioAtual={relatorioGrupo("Relatórios",ShiftReports.GROUP,FieldReports.rows(dados(ShiftReports.GROUP)))}
         if(rows.isEmpty()) column.addView(texto("Nenhum relatório salvo. Registre o relato e as pendências para acompanhar.",15f))
         for(row in rows) column.addView(cartao(row.optString("dataCadastro"),row.optString("descricao").take(180)) {
             comRegistroAtual(ShiftReports.GROUP,row.optString("id")) {index->opcoesRelatorioTurno(index)}
@@ -1501,8 +1502,8 @@ class MainActivity : Activity() {
                         SharePreview.review(this,share,{acessoConfirmado&&podeGerenciar()&&chaveSessao()==session}) {
                             try {startActivity(Intent.createChooser(share,"Enviar relatório"))} catch(_:Exception) {Toast.makeText(this,"Não foi possível abrir o envio.",Toast.LENGTH_LONG).show()}
                         }}
-                    2->compartilharRelatorio(relatorioGrupo("Relatório de turno",ShiftReports.GROUP,listOf(row)))
-                    3->compartilharRelatorioPdf(relatorioGrupo("Relatório de turno",ShiftReports.GROUP,listOf(row)))
+                    2->compartilharRelatorio(relatorioGrupo("Relatório",ShiftReports.GROUP,listOf(row)))
+                    3->compartilharRelatorioPdf(relatorioGrupo("Relatório",ShiftReports.GROUP,listOf(row)))
                     4->mostrarFotosRegistro(row,ShiftReports.GROUP)
                     5->historicoCorrecoes(ShiftReports.GROUP,row.optString("id"))
                     6->remover(ShiftReports.GROUP,index) {relatoriosTurno()}
@@ -4134,13 +4135,13 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         fun controle(nome: String, acao: () -> Unit) {
-            controles.addView(botao(nome, acao=acao), LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            controles.addView(botao(nome, acao=acao).apply {textSize=12f;setPadding(dp(4),dp(4),dp(4),dp(4))}, LinearLayout.LayoutParams(0, dp(56), 1f).apply {
                 marginStart = dp(3); marginEnd = dp(3)
             })
         }
         controle("+ Ponto") { visual.adicionarPontoCentral() }
-        controle("Voltar ponto") { visual.desfazer() }
-        controle("Fechar área") {
+        controle("Voltar") { visual.desfazer() }
+        controle("Fechar") {
             if (visual.modo == 7) {
                 if (visual.fecharArea()) escolherCor()
             } else visual.concluirMedida()
@@ -4332,6 +4333,7 @@ class MainActivity : Activity() {
 }
 
 class MapaView(context: Context) : View(context) {
+    init {keepScreenOn=true}
     var aoSalvar:((Boolean)->Unit)?=null
     private var dataPinturaPendente=false
     var modo = 0

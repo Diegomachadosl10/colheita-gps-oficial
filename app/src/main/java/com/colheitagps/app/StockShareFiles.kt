@@ -71,7 +71,7 @@ internal object StockShareFiles {
         val doc=PdfDocument();var pageNumber=0
         try {
             val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.BLACK;textSize=11f }
-            val lines=text.lines().flatMap { raw->
+            val lines=PersonalExport.text(text).lines().flatMap { raw->
                 val result=mutableListOf<String>();var remaining=raw
                 while(remaining.isNotEmpty()) {val count=paint.breakText(remaining,true,535f,null).coerceAtLeast(1);result.add(remaining.take(count));remaining=remaining.drop(count)}
                 result.ifEmpty { listOf("") }

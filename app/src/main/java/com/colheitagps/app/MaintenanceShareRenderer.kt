@@ -31,7 +31,7 @@ internal object MaintenanceShareRenderer {
                 paint.typeface=Typeface.create(Typeface.SANS_SERIF,Typeface.BOLD)
                 val title=wrap("Equipamento ${row.optString("equipamento").ifBlank {"não informado"}}",34f)
                 paint.typeface=Typeface.create(Typeface.SANS_SERIF,Typeface.NORMAL)
-                val body=wrap(MaintenanceShareData.details(row),26f)
+                val body=wrap(PersonalExport.text(MaintenanceShareData.details(row)),26f)
                 val pictures=if(photos) MaintenanceShareData.photos(root,row) else emptyList()
                 val columns=if(pictures.size<=1) 1 else 2
                 val photoRows=(pictures.size+columns-1)/columns

@@ -155,8 +155,11 @@ class MapGpsFollowTest {
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "menu")
             val dialog = ShadowAlertDialog.getLatestAlertDialog()
             val options = dialog.listView.adapter
-            val index = (0 until options.count).single { options.getItem(it) == "GPS" }
+            val index = (0 until options.count).single { options.getItem(it) == "Sinal GPS" }
             dialog.listView.performItemClick(options.getView(index, null, dialog.listView), index, options.getItemId(index))
+            assertFalse(map.seguindoGps)
+            ShadowAlertDialog.getLatestAlertDialog().dismiss()
+            button.performClick()
             assertTrue(map.seguindoGps)
             assertEquals("Seguindo", button.text.toString())
             map.iniciar(7)

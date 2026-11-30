@@ -43,4 +43,12 @@ class PersonalExportTest {
         assertEquals(source.sections[0].rows,clean.sections[0].rows)
         assertTrue(source.team.contains("Santo Inácio"));assertTrue(source.title.contains("DM AGRO"))
     }
+    @Test fun legacyGroupColumnsAreRemovedWithoutMovingTheRemainingBusinessCells() {
+        val source=FieldReport("Estoque","Equipe",sections=listOf(ReportSection("Lotes",listOf("Lote","Frente","Turno","Área"),
+            listOf(listOf("K/39","Santo Inácio","C","38 ha")))))
+        val clean=PersonalExport.report(source)
+        assertEquals(listOf("Lote","Área"),clean.sections.single().columns)
+        assertEquals(listOf("K/39","38 ha"),clean.sections.single().rows.single())
+        assertEquals(4,source.sections.single().rows.single().size)
+    }
 }

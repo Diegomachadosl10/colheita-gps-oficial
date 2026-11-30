@@ -173,7 +173,7 @@ class MapLocationTest {
             shadowOf(manager).simulateLocation(fix()); shadowOf(Looper.getMainLooper()).idle()
             assertTrue(updates.last().second)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
-            assertFalse(updates.last().second); assertTrue(updates.last().third.contains("última posição"))
+            assertFalse(updates.last().second); assertTrue(updates.last().third.contains("última posição",true))
             shadowOf(manager).setProviderEnabled(LocationManager.GPS_PROVIDER, false)
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(updates.last().second)

@@ -9,12 +9,12 @@ internal object PersonalExport {
         for((before,after) in listOf(
             "PARA O PRÓXIMO TURNO" to "A FAZER", "Relatórios de turno" to "Relatórios",
             "Relatório de turno" to "Relatório", "RELATÓRIO DE TURNO" to "RELATÓRIO",
-            "Passagem de turno" to "Resumo do dia", "Chuva por turno" to "Chuva",
+            "Passagem de turno" to "Resumo do dia", "Equipe selecionada" to "Registros", "Chuva por turno" to "Chuva",
             "próximo turno" to "próximo registro", "Próximo turno" to "A fazer",
             "Histórico do turno" to "Histórico", "Acumulado do turno" to "Acumulado do dia",
             "acumulado do turno" to "acumulado do dia", "Relato livre do turno" to "Relato livre",
             "Turno atual" to "Hoje", "turno atual" to "dia atual", "fim do turno" to "fim do dia"
-        )) text=text.replace(before,after)
+        )) text=text.replace(before,after,ignoreCase=true)
         return text.lines().mapNotNull {line->
             val stripped=line.replace(Regex("\\s*[•·/]\\s*Turno\\s+[ABC]\\b.*$",RegexOption.IGNORE_CASE),"")
             when {
@@ -31,7 +31,10 @@ internal object PersonalExport {
     }.joinToString("\n").replace(Regex("\n{3,}"),"\n\n").trim()
 
     fun report(value:FieldReport)=value.copy(title=text(value.title),team="",period=text(value.period),
-        sections=value.sections.map {section->section.copy(title=text(section.title),columns=section.columns.map(::text),rows=section.rows.map {row->row.map(::text)})},
+        sections=value.sections.map {section->
+            val keep=section.columns.indices.filter {i->!section.columns[i].trim().matches(Regex("^(Turno|Frente(?: de serviço)?|Equipe)$",RegexOption.IGNORE_CASE))}
+            section.copy(title=text(section.title),columns=keep.map {text(section.columns[it])},rows=section.rows.map {row->keep.map {i->text(row.getOrElse(i) {""})}})
+        },
         pictures=value.pictures.map {it.copy(caption=text(it.caption))})
 
     fun intent(value:Intent):Intent {

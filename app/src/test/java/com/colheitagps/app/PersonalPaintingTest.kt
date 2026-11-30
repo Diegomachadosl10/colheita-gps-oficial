@@ -32,6 +32,7 @@ class PersonalPaintingTest {
         val v=view();triangle(v,10f);triangle(v,100f)
         ReflectionHelpers.callInstanceMethod<Unit>(v,"abrirAreaPintada",ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType,20f),ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType,20f))
         ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
         points(v)[0]=PointF(12f,12f)
         assertTrue(v.salvar())
         val saved=JSONObject(v.context.getSharedPreferences("pinturas",0).getString("personal-paint-test",null)!!)

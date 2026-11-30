@@ -9,7 +9,7 @@ internal object ScreenHelp {
         title.contains("chuva",true)->"Registre os milímetros e a data. Informe o acumulado completo do dia ao corrigir, sem somar novamente a mesma leitura."
         title.contains("Relat",true)->"Escreva o relato e as pendências para acompanhar. Anexe fotos da galeria ou tire uma foto. Os relatos ficam organizados por data e podem ser editados e enviados."
         title.contains("Estoque",true)->"Lote, talhões, área e produtividade aceitam texto livre. Anexe foto da câmera, da galeria ou um mapa pintado salvo. Confira a prévia antes de enviar; apenas os dados e anexos escolhidos são enviados."
-        title.contains("Pend",true)||title.contains("Equipamento",true)->"Cadastre o equipamento e registre suas pendências. Você pode anexar fotos, marcar urgência e enviar uma pendência ou todas as abertas, com ou sem imagens. Concluídos permanecem no histórico."
+        title.contains("Pend",true)||title.contains("Equipamento",true)->"Cadastre o equipamento e registre suas pendências. Marque serviços para parada de chuva e prioridades. Compartilhe uma pendência ou todas as abertas, com ou sem imagens. Concluídos permanecem no histórico."
         title.contains("Peça",true)->"Informe código, descrição e quantidade. Fotografe a peça e acompanhe o pedido até o recebimento. Receber uma peça não conclui a manutenção."
         title.contains("Configura",true)->"Escolha aparência, atalhos e cópia de segurança. As atualizações pessoais são instaladas sobre o aplicativo existente; mantenha seus dados ao atualizar."
         else->"Toque em um registro para ver as opções. Fotos e relatos podem ser corrigidos antes de salvar ou enviar. Excluídos ficam preservados no histórico."

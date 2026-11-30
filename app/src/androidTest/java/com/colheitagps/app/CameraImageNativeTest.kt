@@ -17,7 +17,7 @@ import java.util.UUID
 class CameraImageNativeTest {
     @Test fun fullResolutionCameraPhotosAreRotatedBoundedAndHaveNoSoftwareStamp() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        val root=File(context.filesDir,"professional/camera-native-${UUID.randomUUID()}").apply {mkdirs()}
+        val root=File(context.filesDir,"professional/equipes/santo_inacio_C/camera-native-${UUID.randomUUID()}").apply {mkdirs()}
         try {
             val input=File(root,"camera.jpg")
             Bitmap.createBitmap(3200,1600,Bitmap.Config.ARGB_8888).also {bitmap->bitmap.eraseColor(Color.BLUE);input.outputStream().use {bitmap.compress(Bitmap.CompressFormat.JPEG,90,it)};bitmap.recycle()}
