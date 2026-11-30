@@ -193,7 +193,7 @@ class SharingProviderRegressionTest {
         ReflectionHelpers.callInstanceMethod<Unit>(a,"escolherCompartilhamentoEstoque")
         val share=awaitShare(a,"image/*")
         assertEquals(Intent.ACTION_SEND,share.action)
-        assertTrue(share.getStringExtra(Intent.EXTRA_TEXT)!!.startsWith("DM AGRO — ESTOQUE DE CANA"))
+        assertTrue(share.getStringExtra(Intent.EXTRA_TEXT)!!.startsWith("ESTOQUE DE CANA"))
         assertFalse(share.getStringExtra(Intent.EXTRA_TEXT)!!.contains("Fotos/mapas"))
         assertTrue(share.getStringExtra(Intent.EXTRA_TEXT)!!.contains("Lote: K/05"))
         assertTrue(share.getStringExtra(Intent.EXTRA_TEXT)!!.contains("Talhões: 1 a 3"))

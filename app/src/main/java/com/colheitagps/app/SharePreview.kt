@@ -13,6 +13,7 @@ import android.widget.*
 internal object SharePreview {
     @Suppress("DEPRECATION")
     fun review(activity:Activity,intent:Intent,allowed:()->Boolean,send:()->Unit) {
+        PersonalExport.intent(intent)
         if(activity.isFinishing||activity.isDestroyed||!allowed()) return
         val ui=AccessUi(activity,false)
         val body=LinearLayout(activity).apply {orientation=LinearLayout.VERTICAL;setPadding(ui.dp(18),ui.dp(8),ui.dp(18),ui.dp(16))}

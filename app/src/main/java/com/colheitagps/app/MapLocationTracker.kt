@@ -32,6 +32,16 @@ internal class MapLocationFixes {
 
     fun fresh(): Boolean = last?.let { age(it) in 0..FRESH_MS } == true
 
+    /** An old satellite fix is a grey reference only, never a new fix or a network estimate. */
+    fun seedLastKnown(input:Location):Boolean {
+        if(last!=null||input.provider!=LocationManager.GPS_PROVIDER||!input.hasAccuracy()||
+            !input.latitude.isFinite()||input.latitude !in -90.0..90.0||
+            !input.longitude.isFinite()||input.longitude !in -180.0..180.0||
+            !input.accuracy.isFinite()||input.accuracy<=0f||input.accuracy>MAX_ACCURACY_M||
+            age(input) !in 0..600_000L) return false
+        last=Location(input);return true
+    }
+
     fun accept(input: Location): Boolean {
         if (input.provider != LocationManager.GPS_PROVIDER ||
             !input.latitude.isFinite() || input.latitude !in -90.0..90.0 ||
@@ -65,7 +75,7 @@ internal class MapLocationFixes {
         const val FRESH_MS = 8_000L
         const val MAX_INPUT_AGE_MS = 15_000L
         const val PRECISE_ACCURACY_M = 25f
-        const val MAX_ACCURACY_M = 100f
+        const val MAX_ACCURACY_M = 250f
     }
 }
 
@@ -84,6 +94,7 @@ internal class MapLocationTracker(
     private var receiverRegistered = false
     private var satellitesRegistered = false
     private var gpsWasEnabled = false
+    private var startedAt=0L
     private var satellitesSeen: Int? = null
     private var satellitesUsed = 0
     private val satellites = object : GnssStatusCompat.Callback() {
@@ -112,6 +123,7 @@ internal class MapLocationTracker(
     fun start() {
         if (active) { checkProvider(); return }
         active = true
+        startedAt=SystemClock.elapsedRealtime()
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
@@ -126,7 +138,7 @@ internal class MapLocationTracker(
         }
         checkProvider()
         if (permitted() && enabled()) try {
-            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { fixes.accept(it) }
+            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { fixes.seedLastKnown(it) }
         } catch (_: SecurityException) { } catch (_: IllegalArgumentException) { }
         publish()
         handler.postDelayed(tick, 2_000L)
@@ -140,6 +152,8 @@ internal class MapLocationTracker(
         satellitesSeen = null; satellitesUsed = 0; gpsWasEnabled = false
         if (receiverRegistered) { app.unregisterReceiver(providerChanges); receiverRegistered = false }
     }
+
+    fun restart() {stop();start()}
 
     private fun permitted() = ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     private fun enabled(): Boolean = try {
@@ -196,11 +210,13 @@ internal class MapLocationTracker(
         val fresh = gps && fixes.fresh()
         val last = fixes.last
         val satelliteText = satellitesSeen?.let { " • $satellitesUsed de $it satélites" }.orEmpty()
+        val waiting=(SystemClock.elapsedRealtime()-startedAt).coerceAtLeast(0)/1000
+        val progress=if(waiting>=5) " • ${waiting}s" else ""
         val message = when {
             !permitted() -> "Permita a localização precisa do aplicativo"
             !gps -> "Ative o GPS do celular"
-            last == null -> "Buscando GPS por satélite$satelliteText"
-            !fresh -> "Sinal GPS fraco • última posição • buscando$satelliteText"
+            last == null -> "Buscando satélites$progress$satelliteText"
+            !fresh -> "Última posição • aguardando sinal atual$progress$satelliteText"
             last.accuracy > MapLocationFixes.PRECISE_ACCURACY_M -> String.format(Locale("pt", "BR"), "GPS aproximado ±%.0f m%s", last.accuracy, satelliteText)
             else -> String.format(Locale("pt", "BR"), "GPS ±%.0f m • %.5f, %.5f", last.accuracy, last.latitude, last.longitude)
         }

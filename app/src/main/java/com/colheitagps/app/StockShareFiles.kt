@@ -57,7 +57,7 @@ internal object StockShareFiles {
             }
             return Intent(if(uris.size>1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
                 type=if(uris.isEmpty()) "text/plain" else "image/*"
-                putExtra(Intent.EXTRA_TEXT,text)
+                putExtra(Intent.EXTRA_TEXT,PersonalExport.text(text))
                 if(uris.size==1) putExtra(Intent.EXTRA_STREAM,uris.first())
                 else if(uris.size>1) putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
                 if(uris.isNotEmpty()) {

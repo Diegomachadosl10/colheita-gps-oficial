@@ -26,6 +26,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : Activity() {
+    override fun startActivity(intent:Intent) {super.startActivity(PersonalExport.intent(intent))}
     // Permissões obtidas do cadastro aprovado no Firestore.
     // Falha de rede ou perfil desconhecido: acesso bloqueado.
     private var papelAtual = ""
@@ -36,7 +37,7 @@ class MainActivity : Activity() {
     private var teamSync: TeamSync? = null
     private var profileWatch: com.google.firebase.firestore.ListenerRegistration? = null
     private var syncLabel: TextView? = null
-    private var syncMessage = "Conectando à equipe…"
+    private var syncMessage = "Sincronizando meus registros…"
     private var sessionName = ""
     private var refreshList: (() -> Unit)? = null
     private var returnToParent: (() -> Unit)? = null
@@ -45,6 +46,7 @@ class MainActivity : Activity() {
     private var relatorioAtual: (() -> FieldReport?)? = null
     private var compartilharImagemAtual:(()->Unit)?=null
     private var salvarRascunhoAtivo:(()->Unit)?=null
+    private var activeDraftKey=""
     private var receberFotoEstoque:((File)->Unit)?=null
     private var filtroParadaChuva=false
     private var notificationEvent=""
@@ -60,6 +62,7 @@ class MainActivity : Activity() {
     private fun registrarRascunho(key:String,fields:List<EditText>,capture:()->JSONObject):()->Unit {
         val store=teamStore!!.team;val uid=teamAccess!!.uid
         val save:()->Unit={if(teamStore?.team==store&&teamAccess?.uid==uid) rascunhos().write(key,capture())}
+        activeDraftKey=key
         salvarRascunhoAtivo=save;FieldDrafts.watch(fields,save);return save
     }
     private fun historicoCorrecoes(group:String,id:String) {
@@ -141,7 +144,7 @@ class MainActivity : Activity() {
         papelAtual = access.role
         podeAprovarUsuarios = access.manages
         acessoConfirmado = true
-        syncMessage = "Conectando à equipe…"
+        syncMessage = "Sincronizando meus registros…"
         teamSync = TeamSync(applicationContext, access, teamStore!!, {
             if (!refreshPending) {
                 refreshPending = true
@@ -170,7 +173,9 @@ class MainActivity : Activity() {
                 }
             }
         inicio()
+        prepararGps()
         processarFotoMarcada()
+        processarFotoCamera()
         if(notificationEvent.isNotBlank()) {notificationDeadline=SystemClock.elapsedRealtime()+20000;syncUiHandler.post(verificarRegistroDoAviso)}
         AgroNotifications.offer(this, access)
     }
@@ -309,6 +314,26 @@ class MainActivity : Activity() {
     private var chaveAtual = ""
     private var nomeAtual = ""
     private var gpsTracker: MapLocationTracker? = null
+    private var foregroundGps=false
+    private var gpsWarmupDeadline=0L
+    private var gpsMessage="Preparando localização por satélite"
+    private var gpsDialogStatus:TextView?=null
+    private val encerrarPreparoGps=Runnable {if(mapa==null) {gpsTracker?.stop();local=null}}
+    private fun prepararGps() {
+        if(!foregroundGps||!acessoConfirmado||checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) return
+        if(mapa==null&&SystemClock.elapsedRealtime()>=gpsWarmupDeadline) {gpsTracker?.stop();local=null;return}
+        iniciarGps(false)
+        syncUiHandler.removeCallbacks(encerrarPreparoGps)
+        if(mapa==null) syncUiHandler.postDelayed(encerrarPreparoGps,(gpsWarmupDeadline-SystemClock.elapsedRealtime()).coerceAtLeast(1))
+    }
+    private fun estadoGps() {
+        val text=texto(gpsMessage+"\n\nA localização vem dos satélites e funciona sem internet. Na primeira busca, fique a céu aberto. Uma posição antiga permanece indicada como antiga, sem fingir que é atual.",15f).apply {setPadding(dp(20),dp(14),dp(20),dp(14))}
+        gpsDialogStatus=text
+        val dialog=AlertDialog.Builder(this).setTitle("Sinal GPS").setView(text).setPositiveButton("Fechar",null)
+            .setNeutralButton("Reiniciar busca") {_,_->gpsTracker?.restart()}
+            .setNegativeButton("Ajustes do celular") {_,_->startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))}.create()
+        dialog.setOnDismissListener {gpsDialogStatus=null};dialog.show()
+    }
     private var local: Location? = null
     private var status: TextView? = null
     private var telaAtual = "inicio"
@@ -466,6 +491,77 @@ class MainActivity : Activity() {
         setText(valor)
         setSingleLine(false)
     }
+    private fun escolherFonteFoto(target:Int) {
+        AlertDialog.Builder(this).setTitle("Adicionar foto").setItems(arrayOf("Tirar foto agora","Escolher da galeria")) {_,option->
+            if(option==0) tirarFoto(target) else startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {
+                type="image/*";if(target==307) putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
+            },target)
+        }.setNegativeButton("Cancelar",null).show()
+    }
+    private fun tirarFoto(target:Int) {
+        val access=teamAccess?:return;val store=teamStore?:return
+        if(!acessoConfirmado) return
+        if(target==307&&fotosFormulario.size>=12) {Toast.makeText(this,"Limite de 12 fotos por registro.",Toast.LENGTH_LONG).show();return}
+        salvarRascunhoAtivo?.invoke()
+        try {
+            val intent=PhotoCapture.create(this,store.files,access.uid,store.team,target,
+                if(target in setOf(306,307)&&salvarRascunhoAtivo!=null) activeDraftKey else "",fotoPendente.orEmpty())
+            startActivityForResult(intent,PhotoCapture.REQUEST)
+        } catch(_:android.content.ActivityNotFoundException) {PhotoCapture.complete(this,false);Toast.makeText(this,"Não há câmera disponível neste aparelho.",Toast.LENGTH_LONG).show()}
+        catch(_:Exception) {Toast.makeText(this,"Não foi possível abrir a câmera. O rascunho foi preservado.",Toast.LENGTH_LONG).show()}
+    }
+    private fun processarFotoCamera() {
+        val pending=PhotoCapture.pending(applicationContext)?:return
+        val access=teamAccess?:return;val store=teamStore?:return
+        if(!pending.completed||!acessoConfirmado||pending.uid!=access.uid||pending.team!=store.team) return
+        if(!pending.file.canonicalPath.startsWith(store.files.canonicalPath+File.separator)) {PhotoCapture.clear(this);return}
+        if(!pending.file.isFile||pending.file.length()==0L) {PhotoCapture.clear(this);return}
+        try {
+            val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.files",pending.file)
+            val file=PhotoFiles.importImage(this,uri,File(store.files,"fotos/foto_${java.util.UUID.randomUUID()}.jpg"))
+            if(pending.target in setOf(306,307)) {
+                if(pending.draft.isNotBlank()) {
+                    val draft=rascunhos().read(pending.draft)?:JSONObject()
+                    if(pending.target==306) draft.put("fotoEstoque",file.path)
+                    else {val photos=draft.optJSONArray("fotos")?:JSONArray();photos.put(file.path);draft.put("fotos",photos)}
+                    rascunhos().write(pending.draft,draft)
+                }
+                if(pending.draft==activeDraftKey&&pending.target==306&&receberFotoEstoque!=null) receberFotoEstoque?.invoke(file)
+                else if(pending.draft==activeDraftKey&&pending.target==307&&atualizarFotosFormulario!=null) {
+                    fotosFormulario.add(file.path);atualizarFotosFormulario?.invoke()
+                } else Toast.makeText(this,"Foto guardada no rascunho e em Fotos.",Toast.LENGTH_LONG).show()
+            } else if(pending.target in setOf(301,309)) {
+                val group=if(pending.target==301) "pendencias" else "ocorrencias_campo"
+                val all=dados(group);val row=FieldReports.rows(all).firstOrNull {it.optString("id")==pending.record}
+                if(row!=null&&exigirEdicao(group,row)) {
+                    val photos=row.optJSONArray("fotos")?:JSONArray()
+                    photos.put(file.path);row.put("fotos",photos)
+                    if(group=="pendencias") row.put("foto",file.path)
+                    guardar(group,all)
+                    if(group=="pendencias") pendencias() else ocorrenciasCampo()
+                } else Toast.makeText(this,"Foto guardada em Fotos; o registro original não está disponível para edição.",Toast.LENGTH_LONG).show()
+            }
+            PhotoCapture.clear(this);pending.file.delete()
+            if(pending.target==310) {galeriaFotos();verFotoPessoal(file)}
+        } catch(_:Exception) {Toast.makeText(this,"A foto original ficou guardada. Não foi possível anexá-la agora.",Toast.LENGTH_LONG).show()}
+    }
+    private fun galeriaFotos() {
+        val column=pagina("Fotos");themeScreen={galeriaFotos()};relatorioAtual=null
+        column.addView(botao("Tirar foto agora",true) {tirarFoto(310)})
+        val photos=File(filesDir,"fotos").listFiles().orEmpty().filter {it.isFile&&it.extension.lowercase() in setOf("jpg","jpeg","png")}.sortedByDescending {it.lastModified()}
+        if(photos.isEmpty()) column.addView(texto("Suas fotos tiradas aqui ficam neste celular. Você escolhe quando e para quem enviar.",15f))
+        for(file in photos) column.addView(cartao(java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("pt","BR")).format(java.util.Date(file.lastModified())),"Toque para ver ou enviar") {verFotoPessoal(file)})
+    }
+    private fun verFotoPessoal(file:File) {
+        val image=ImageView(this).apply {setImageBitmap(StockShareFiles.decode(file,1200));adjustViewBounds=true}
+        AlertDialog.Builder(this).setTitle("Foto").setView(ScrollView(this).apply {addView(image)}).setNegativeButton("Fechar",null)
+            .setPositiveButton("Enviar") {_,_->
+                val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.files",file)
+                val intent=Intent(Intent.ACTION_SEND).apply {type="image/jpeg";putExtra(Intent.EXTRA_STREAM,uri);clipData=ClipData.newUri(contentResolver,"Foto",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                SharePreview.review(this,intent,{acessoConfirmado}) {startActivity(Intent.createChooser(intent,"Enviar foto"))}
+            }.show()
+    }
+
     private fun tratarResultadoFoto(requestCode: Int, resultCode: Int, data: Intent?) {
         if (resultCode != RESULT_OK) return
         if (requestCode == 304) {
@@ -483,14 +579,7 @@ class MainActivity : Activity() {
             val uri = data?.data ?: return
             try {
                 val destino = File(filesDir, "foto_estoque_${System.currentTimeMillis()}.jpg")
-                val bitmap = contentResolver.openInputStream(uri)?.use { entrada ->
-                    BitmapFactory.decodeStream(entrada)
-                } ?: throw IOException("Imagem indisponível")
-                destino.outputStream().use { saida ->
-                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 88, saida))
-                        throw IOException("Falha ao gravar imagem")
-                }
-                bitmap.recycle()
+                PhotoFiles.importImage(this,uri,destino)
                 val nomeFoto = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val col = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (col >= 0 && cursor.moveToFirst()) cursor.getString(col) else null
@@ -512,7 +601,7 @@ class MainActivity : Activity() {
                     if (uris.isEmpty()) data?.data?.let { uris.add(it) }
                     for (uri in uris) {
                         val arquivo = File(filesDir, "pendencia_foto_${System.currentTimeMillis()}_${fotosFormulario.size}.jpg")
-                        contentResolver.openInputStream(uri)?.use { entrada -> arquivo.outputStream().use { entrada.copyTo(it) } }
+                        PhotoFiles.importImage(this,uri,arquivo)
                         if (arquivo.length() > 0) fotosFormulario.add(arquivo.absolutePath)
                     }
                 } else {
@@ -532,7 +621,7 @@ class MainActivity : Activity() {
             val id = fotoPendente ?: return
             try {
                 val arquivo = File(filesDir, "campo_${System.currentTimeMillis()}.jpg")
-                contentResolver.openInputStream(uri)?.use { input -> arquivo.outputStream().use { input.copyTo(it) } }
+                PhotoFiles.importImage(this,uri,arquivo)
                 val arr = dados("ocorrencias_campo")
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
@@ -553,7 +642,7 @@ class MainActivity : Activity() {
             val id = fotoPendente ?: return
             try {
                 val arquivo = File(filesDir, "pendencia_${id}_${System.currentTimeMillis()}.jpg")
-                contentResolver.openInputStream(uri)?.use { entrada -> arquivo.outputStream().use { entrada.copyTo(it) } }
+                PhotoFiles.importImage(this,uri,arquivo)
                 val arr = dados("pendencias")
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
@@ -581,7 +670,7 @@ class MainActivity : Activity() {
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/zip"
-            putExtra(Intent.EXTRA_TITLE, "ColheitaGPS_Backup.zip")
+            putExtra(Intent.EXTRA_TITLE, "Copia-de-seguranca.zip")
         }, 305)
     }
 
@@ -672,7 +761,7 @@ class MainActivity : Activity() {
                 }
             } ?: throw IOException("Não foi possível abrir o backup")
             val json = indices ?: throw IOException("Preferências não encontradas no backup")
-            require(json.optString("_ambiente") == BetaWorkspace.ID) {"Este backup não é do Beta. Os dados atuais foram preservados."}
+            require(json.optString("_ambiente") == BetaWorkspace.ID) {"Este backup pertence a outro aplicativo. Os dados atuais foram preservados."}
             val originalTeam = json.optString("_equipeId")
             if (originalTeam.isNotBlank() && originalTeam != teamStore!!.team) throw IOException("Este backup pertence a outra frente e turno.")
             if (originalTeam.isBlank() && teamAccess?.primary != true) throw IOException("Somente o administrador pode atribuir dados antigos sem equipe.")
@@ -829,6 +918,9 @@ class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
+        foregroundGps=true
+        gpsWarmupDeadline=SystemClock.elapsedRealtime()+120_000
+        prepararGps()
         syncUiHandler.removeCallbacks(verificarAcessoOffline);verificarAcessoOffline.run()
         if(isFinishing) return
         StartupUpdates.resume(this)
@@ -1050,7 +1142,7 @@ class MainActivity : Activity() {
         themeScreen={configuracoes()};relatorioAtual=null
         coluna.addView(secao("Aplicativo"))
         val installed = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-        coluna.addView(texto("DM AGRO $installed • Beta gratuita\n${BetaWorkspace.SUBTITLE}\nDesenvolvido por Diego Machado", 15f))
+        coluna.addView(texto("DM AGRO $installed • Uso pessoal\n${BetaWorkspace.SUBTITLE}\nDesenvolvido por Diego Machado", 15f))
         coluna.addView(botao("Organizar início") {organizarInicio()})
         coluna.addView(botao("Verificar atualização") {startActivity(Intent(this,UpdateActivity::class.java))})
         coluna.addView(botao("Enviar sugestão ou comunicar erro") {enviarFeedback()})
@@ -1075,8 +1167,8 @@ class MainActivity : Activity() {
     }
 
     private fun inicio() {
-        gpsTracker?.stop()
         mapa?.salvar(); mapa = null; status = null
+        prepararGps()
         val access = teamAccess ?: return
         val store = teamStore ?: return
         val ui = DashboardUi(this)
@@ -1103,7 +1195,7 @@ class MainActivity : Activity() {
         if (access.primary && access.profile["nome"]?.toString().isNullOrBlank()) coluna.addView(botao("Definir meu nome") { definirNome() })
         val summary=OperationalIndicators.build(maintenanceCatalog(),if(access.manages) listaEstoques() else JSONArray(),dados("ocorrencias_campo"))
         val metrics=mutableListOf(
-            DashboardUi.Metric("Equipamentos",summary.equipment.toString(),"Cadastrados nesta equipe") {pendencias()},
+            DashboardUi.Metric("Equipamentos",summary.equipment.toString(),"Cadastrados nos meus registros") {pendencias()},
             DashboardUi.Metric("Pendências",summary.pending.toString(),"${summary.urgent} ${if(summary.urgent==1) "urgente" else "urgentes"} em aberto") {pendencias()}
         )
         if(access.manages) {
@@ -1112,8 +1204,7 @@ class MainActivity : Activity() {
             metrics.add(DashboardUi.Metric("Produtividade",summary.weightedYield?.let {"${OperationalIndicators.label(it)} t/ha"}?:"—",
                 if(summary.comparableLots==0) "Sem dados para calcular" else "Ponderada pela área dos lotes") {indicadores()})
         }
-        coluna.addView(ui.text(if(BetaWorkspace.personalUse) "Meus indicadores" else "Visão da equipe",17f,bold=true).apply {setPadding(0,dp(20),0,0)})
-        ui.metrics(coluna,metrics)
+
         val verse=DailyVerse.forDate()
         val overview=LinearLayout(this).apply {orientation=if(resources.configuration.fontScale>=1.45f||resources.configuration.screenWidthDp<360) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL;isBaselineAligned=false}
         val weather=WeatherActivity.homeCard(this,store.team)
@@ -1132,13 +1223,19 @@ class MainActivity : Activity() {
             overview.addView(weather,LinearLayout.LayoutParams(-1,-2))
             overview.addView(reading,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
         }
+        val quick=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL}
+        for((label,action) in listOf<Pair<String,()->Unit>>("Mapa" to {biblioteca()},"Pendência" to {editarPendencia(-1)},"Foto" to {tirarFoto(310)}))
+            quick.addView(botao(label,acao=action),LinearLayout.LayoutParams(0,dp(56),1f).apply {setMargins(dp(3),dp(12),dp(3),0)})
+        coluna.addView(quick,LinearLayout.LayoutParams(-1,dp(74)))
         coluna.addView(ui.text("Ferramentas", 23f, bold = true).apply { setPadding(0, dp(24), 0, dp(3)) })
         val tiles=homeTiles(access)
         val arrangement=HomeArrangement(applicationContext,store.team,access.uid)
         val ordered=arrangement.order(tiles.map {it.title}).mapNotNull {title->tiles.firstOrNull {it.title==title}}
         ui.grid(coluna, ordered)
+        coluna.addView(ui.text("Resumo dos registros",17f,bold=true).apply {setPadding(0,dp(20),0,0)})
+        ui.metrics(coluna,metrics)
         coluna.addView(overview,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(20)})
-        coluna.addView(ui.text("Desenvolvido por Diego Machado • Beta gratuita",12f,ui.mint).apply {setPadding(0,dp(16),0,0)})
+        coluna.addView(ui.text("Desenvolvido por Diego Machado",12f,ui.mint).apply {setPadding(0,dp(16),0,0)})
         if (!BetaWorkspace.personalUse&&access.manages) coluna.addView(ui.panel { startActivity(Intent(this, AdminActivity::class.java)) }.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(FieldIconView(this@MainActivity, FieldIcon.PEOPLE), LinearLayout.LayoutParams(dp(36), dp(36)))
@@ -1155,10 +1252,11 @@ class MainActivity : Activity() {
         val open = MaintenanceRecords.summaries(maintenanceCatalog()).sumOf { it.open }
         val tiles = mutableListOf(
             DashboardUi.Tile("Mapas", FieldIcon.MAP, { biblioteca() }),
+            DashboardUi.Tile("Fotos", FieldIcon.CAMERA, {galeriaFotos()}),
             DashboardUi.Tile("Equipamentos", FieldIcon.EQUIPMENT, { equipamentos() }),
             DashboardUi.Tile("Pendências", FieldIcon.PENDING, { pendencias() }, open),
             DashboardUi.Tile("Peças a pedir", FieldIcon.PART, { pecas() }),
-            DashboardUi.Tile("Chuva por turno", FieldIcon.RAIN, { chuvas() })
+            DashboardUi.Tile("Chuva", FieldIcon.RAIN, { chuvas() })
         )
         if (access.manages) tiles.addAll(listOf(
             DashboardUi.Tile("Estoque", FieldIcon.STOCK, { estoque() }),
@@ -1170,7 +1268,7 @@ class MainActivity : Activity() {
             DashboardUi.Tile("Caminhões", FieldIcon.TRUCK, { abrirCaminhoes() }),
             DashboardUi.Tile("Relatórios", FieldIcon.ORDER, { relatoriosTurno() }),
             DashboardUi.Tile("Indicadores", FieldIcon.STOCK, { indicadores() }),
-            DashboardUi.Tile("Passagem de turno", FieldIcon.ORDER, { passagemTurno() }),
+
             DashboardUi.Tile("Calendário", FieldIcon.CALENDAR, { calendario() })
         ))
         if(!BetaWorkspace.personalUse&&access.manages) tiles.add(DashboardUi.Tile("Equipes",FieldIcon.PEOPLE,{equipes()}))
@@ -1369,7 +1467,7 @@ class MainActivity : Activity() {
             "Área restante informada" to "${OperationalIndicators.label(value.stockArea)}${if(value.stockArea!=null) " ha" else ""}\n${value.numericLots} de ${value.lots} lotes com área numérica",
             "Produtividade ponderada por área" to "${OperationalIndicators.label(value.weightedYield)}${if(value.weightedYield!=null) " t/ha" else ""}\n${value.comparableLots} lotes comparáveis",
             "Ocorrências abertas" to value.occurrences.toString(),
-            "Turno em andamento agora" to period.label(),
+            "Data atual" to now.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
             "Área colhida" to "Ainda sem classificação e período suficientes para somar as pinturas com segurança."
         )
         for((title,detail) in rows) column.addView(cartao(title,detail) {},LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
@@ -1379,13 +1477,13 @@ class MainActivity : Activity() {
 
     private fun relatoriosTurno() {
         if(!exigirGestor()) return
-        val column=pagina("Relatórios de turno");themeScreen={relatoriosTurno()};refreshList={relatoriosTurno()}
+        val column=pagina("Relatórios");themeScreen={relatoriosTurno()};refreshList={relatoriosTurno()}
         column.addView(texto(TeamPolicy.label(teamStore!!.team),16f,palette.accent))
         column.addView(botao("+ Novo relatório") {editarRelatorioTurno(-1)})
         val rows=FieldReports.rows(dados(ShiftReports.GROUP)).asReversed()
         relatorioAtual={relatorioGrupo("Relatórios de turno",ShiftReports.GROUP,FieldReports.rows(dados(ShiftReports.GROUP)))}
-        if(rows.isEmpty()) column.addView(texto("Nenhum relatório salvo. Registre o relato e o recado para o próximo turno.",15f))
-        for(row in rows) column.addView(cartao("${row.optString("dataCadastro")} • Turno ${row.optString("turno")}",row.optString("descricao").take(180)) {
+        if(rows.isEmpty()) column.addView(texto("Nenhum relatório salvo. Registre o relato e as pendências para acompanhar.",15f))
+        for(row in rows) column.addView(cartao(row.optString("dataCadastro"),row.optString("descricao").take(180)) {
             comRegistroAtual(ShiftReports.GROUP,row.optString("id")) {index->opcoesRelatorioTurno(index)}
         },LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
     }
@@ -1427,9 +1525,9 @@ class MainActivity : Activity() {
         lateinit var day:Button
         day=botao("Data operacional: ${TruckRecords.label(date)}") {escolherDiaCaminhao(date) {selected->date=selected;day.text="Data operacional: ${TruckRecords.label(date)}";salvarRascunhoAtivo?.invoke()}}
         body.addView(day)
-        body.addView(texto("${TeamPolicy.label(team)}\nA data é a do início do turno, inclusive quando atravessa a meia-noite.",14f,palette.muted))
-        val description=campo("Relato livre do turno",saved?.optString("descricao")?:previous?.optString("descricao").orEmpty()).apply {minLines=4;filters=arrayOf(android.text.InputFilter.LengthFilter(12000))}
-        val pending=campo("Recado para o próximo turno (opcional)",saved?.optString("pendencias")?:previous?.optString("pendencias").orEmpty()).apply {minLines=2;filters=arrayOf(android.text.InputFilter.LengthFilter(6000))}
+        body.addView(texto("Data do registro. Seus relatos ficam organizados por dia.",14f,palette.muted))
+        val description=campo("Relato livre",saved?.optString("descricao")?:previous?.optString("descricao").orEmpty()).apply {minLines=4;filters=arrayOf(android.text.InputFilter.LengthFilter(12000))}
+        val pending=campo("Pendências para acompanhar (opcional)",saved?.optString("pendencias")?:previous?.optString("pendencias").orEmpty()).apply {minLines=2;filters=arrayOf(android.text.InputFilter.LengthFilter(6000))}
         val lot=campo("Lote / O.S. (opcional)",saved?.optString("os")?:previous?.optString("os").orEmpty()).apply {filters=arrayOf(android.text.InputFilter.LengthFilter(200))}
         body.addView(description);body.addView(pending);body.addView(lot)
         val photoList=saved?.optJSONArray("fotos")?:previous?.optJSONArray("fotos")?:JSONArray()
@@ -1440,7 +1538,7 @@ class MainActivity : Activity() {
                 .put("pendencias",pending.text.toString()).put("os",lot.text.toString()).put("fotos",JSONArray(fotosFormulario))
         }
         atualizarFotosFormulario={photoLabel.text="Fotos anexadas: ${fotosFormulario.size} (até 12)";saveDraft()}
-        body.addView(botao("Adicionar fotos") {if(fotosFormulario.size<12) startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {type="image/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},307) else Toast.makeText(this,"Limite de 12 fotos.",Toast.LENGTH_LONG).show()})
+        body.addView(botao("Adicionar fotos") {if(fotosFormulario.size<12) escolherFonteFoto(307) else Toast.makeText(this,"Limite de 12 fotos.",Toast.LENGTH_LONG).show()})
         body.addView(botao("Remover foto do relatório") {if(fotosFormulario.isNotEmpty()) AlertDialog.Builder(this).setTitle("Remover foto")
             .setItems(fotosFormulario.indices.map {"Foto ${it+1}"}.toTypedArray()) {_,i->fotosFormulario.removeAt(i);atualizarFotosFormulario?.invoke()}.show()})
         val dialog=AlertDialog.Builder(this).setTitle(if(previous==null) "Novo relatório" else "Editar relatório")
@@ -1497,13 +1595,13 @@ class MainActivity : Activity() {
             }
         })
         column.addView(texto("Pendências, peças e estoque mostram a situação atual. Caminhões respeitam o período escolhido. Confira a sincronização antes de enviar.",14f,palette.muted))
-        val note=campo("Recado para o próximo turno (opcional)",rascunhos().read(draftKey)?.optString("recado").orEmpty()).apply {filters=arrayOf(android.text.InputFilter.LengthFilter(1000));minLines=2}
+        val note=campo("Pendências para acompanhar (opcional)",rascunhos().read(draftKey)?.optString("recado").orEmpty()).apply {filters=arrayOf(android.text.InputFilter.LengthFilter(1000));minLines=2}
         column.addView(note,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(12)})
         val draftStore=rascunhos()
         FieldDrafts.watch(listOf(note)) {if(chaveSessao()==session) draftStore.write(draftKey,JSONObject().put("recado",note.text.toString()))}
         fun summary()=ShiftHandover.build(team,period,java.time.LocalDateTime.now(relogioCaminhoes),maintenanceCatalog(),listaEstoques(),dados("caminhoes"),note.text.toString())
         val content=texto("",15f).apply {setTextIsSelectable(true);setPadding(0,dp(16),0,dp(8))}
-        fun refresh() {if(chaveSessao()==session) content.text=summary().text}
+        fun refresh() {if(chaveSessao()==session) content.text=PersonalExport.text(summary().text)}
         acoes(column,"Compartilhar mensagem" to {
             if(chaveSessao()==session&&podeGerenciar()) {
                 val message=summary().text
@@ -1864,9 +1962,10 @@ class MainActivity : Activity() {
         ui.button(body,"Adicionar foto / mapa pintado",true) {
             saveDraft()
             val maps=mapasDisponiveisEstoque()
-            AlertDialog.Builder(this).setTitle("Adicionar foto").setItems(if(maps.isEmpty()) arrayOf("Escolher da galeria") else arrayOf("Escolher da galeria","Usar mapa pintado salvo")) {_,option->
-                if(option==0) {
-                    receberFotoEstoque={file->if(acessoConfirmado&&chaveSessao()==formSession) {current.put("fotoEstoque",file.path);updatePhoto()}};escolherFotoEstoque()
+            AlertDialog.Builder(this).setTitle("Adicionar foto").setItems(if(maps.isEmpty()) arrayOf("Tirar foto agora","Escolher da galeria") else arrayOf("Tirar foto agora","Escolher da galeria","Usar mapa pintado salvo")) {_,option->
+                if(option in 0..1) {
+                    receberFotoEstoque={file->if(acessoConfirmado&&chaveSessao()==formSession) {current.put("fotoEstoque",file.path);updatePhoto()}}
+                    if(option==0) tirarFoto(306) else escolherFotoEstoque()
                 } else PaintedMapPicker.show(this,maps) {file->current.put("fotoEstoque",file.path);updatePhoto()}
             }.setNegativeButton("Cancelar",null).show()
         }
@@ -1988,8 +2087,8 @@ class MainActivity : Activity() {
  hint = "Talhão / observação" }
         corpo.addView(TextView(this).apply { text = "Tipo de movimentação" })
         corpo.addView(tipo)
-        corpo.addView(TextView(this).apply { text = "Turno" })
-        corpo.addView(turno)
+        corpo.addView(TextView(this).apply { text = "" })
+        turno.visibility=View.GONE
         corpo.addView(quantidade)
         corpo.addView(os)
         corpo.addView(obs)
@@ -2557,7 +2656,7 @@ class MainActivity : Activity() {
                     3 -> compartilharPendenciaMenu(obj)
                     4 -> {
                         fotoPendente = obj.optString("id")
-                        startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, 301)
+                        escolherFonteFoto(301)
                     }
                     6 -> {
                         val parts=FieldWorkflow.parts(maintenanceCatalog(),obj.optString("id"))
@@ -2815,9 +2914,9 @@ class MainActivity : Activity() {
                 datePicker.maxDate = System.currentTimeMillis()
             }.show()
         })
-        coluna.addView(texto("Um acumulado por dia e turno. Informe 0 quando não chover. Ao corrigir, substitua pelo acumulado completo do turno.",
+        coluna.addView(texto("Um acumulado por dia. Informe 0 quando não chover. Ao corrigir, substitua pelo acumulado completo do dia.",
             14f, palette.muted).apply { setPadding(0, dp(8), 0, dp(16)) })
-        coluna.addView(secao("Histórico do turno"))
+        coluna.addView(secao("Histórico"))
         if (leituras.isEmpty()) coluna.addView(texto("Nenhum registro de chuva nesta equipe.", 15f))
         for (leitura in leituras) {
             coluna.addView(cartao("${leitura.optString("dataCadastro")} • ${RainRecords.label(leitura)}",
@@ -2836,7 +2935,7 @@ class MainActivity : Activity() {
 
     private fun detalhesChuva(registro: JSONObject) {
         val dialogo = AlertDialog.Builder(this).setTitle("Chuva • ${registro.optString("dataCadastro")}")
-            .setMessage("${TeamPolicy.label(teamStore!!.team)}\nAcumulado do turno: ${RainRecords.label(registro)}\n" +
+            .setMessage("${TeamPolicy.label(teamStore!!.team)}\nAcumulado do dia: ${RainRecords.label(registro)}\n" +
                 "Registrado por: ${registro.optString("registradoPorNome")}\n\n" +
                 registro.optString("observacaoChuva").ifBlank { "Sem observação" })
             .setView(botao("Histórico de correções") {historicoCorrecoes(RainRecords.GROUP,registro.optString("id"))})
@@ -2875,7 +2974,7 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(8), dp(22), dp(12))
         }
         corpo.addView(texto("${TeamPolicy.label(store.team)}\nData: $data", 16f, palette.accent))
-        corpo.addView(texto("Chuva acumulada do turno (mm)", 16f).apply { setPadding(0, dp(18), 0, dp(4)) })
+        corpo.addView(texto("Chuva acumulada do dia (mm)", 16f).apply { setPadding(0, dp(18), 0, dp(4)) })
         val assistance=takeAssistance(OperationalAssistant.Module.RAIN)
         val volume = campo("Ex.: 12,5 ou 0", assistance?.fields?.optString("chuvaMm")?:atual?.optString("chuvaMm")?.replace('.', ',') ?: "").apply {
             setTextColor(palette.text);setHintTextColor(palette.muted)
@@ -2892,7 +2991,7 @@ class MainActivity : Activity() {
             filters = arrayOf(android.text.InputFilter.LengthFilter(1000))
         }
         corpo.addView(observacao)
-        corpo.addView(texto("Registre o total deste turno. Não some novamente o que já foi informado.", 14f,
+        corpo.addView(texto("Registre o total do dia. Não some novamente o que já foi informado.", 14f,
             palette.muted).apply { setPadding(0, dp(14), 0, 0) })
         val dialogo = AlertDialog.Builder(this)
             .setCustomTitle(texto(if (atual == null) "Registrar chuva" else "Corrigir chuva", 22f).apply {
@@ -2990,7 +3089,7 @@ class MainActivity : Activity() {
         corpo.addView(resumo)
         atualizarFotosFormulario = { resumo.text = "Fotos anexadas: ${fotosFormulario.size}" }
         corpo.addView(botao("📷 Tirar foto") {
-            startActivityForResult(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE), 308)
+            tirarFoto(307)
         })
         corpo.addView(botao("🖼 Escolher fotos da galeria") {
             startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -3048,7 +3147,7 @@ class MainActivity : Activity() {
                     1 -> editarOcorrencia(idx)
                     2 -> {
                         fotoPendente = obj.optString("id")
-                        startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, 309)
+                        escolherFonteFoto(309)
                     }
                     3 -> mostrarFotosRegistro(obj,"ocorrencias_campo")
                     4 -> AlertDialog.Builder(this)
@@ -3121,9 +3220,9 @@ class MainActivity : Activity() {
         }
         urgency.setOnCheckedChangeListener {_,_->saveDraft()};rainWork.setOnCheckedChangeListener {_,_->saveDraft()}
         atualizarFotosFormulario={resumo.text="Fotos anexadas: ${fotosFormulario.size}";saveDraft()}
-        corpo.addView(botao("📷 Tirar foto") {startActivityForResult(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE),308)})
+        corpo.addView(botao("📷 Tirar foto") {tirarFoto(307)})
         corpo.addView(botao("🖼 Adicionar fotos da galeria") {
-            startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {type="image/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},307)
+            escolherFonteFoto(307)
         })
         corpo.addView(botao("Remover foto selecionada") {
             if(fotosFormulario.isNotEmpty()) AlertDialog.Builder(this).setTitle("Remover foto")
@@ -3169,13 +3268,13 @@ class MainActivity : Activity() {
             if(telaAtual!="caminhoes"||diaCaminhoes.isNotBlank()||!acessoConfirmado||isFinishing||isDestroyed) return
             val now=java.time.LocalDateTime.now(relogioCaminhoes)
             if(salvarRascunhoAtivo!=null) {agendarViradaCaminhoes(now);return}
-            if(TruckShift.at(now).key!=periodoCaminhoesMostrado) corteCaminhoes=null
+            if(now.toLocalDate().toString()!=periodoCaminhoesMostrado) corteCaminhoes=null
             caminhoes()
         }
     }
     private fun agendarViradaCaminhoes(now:java.time.LocalDateTime) {
         syncUiHandler.removeCallbacks(atualizarTurnoCaminhoes)
-        val delay=java.time.Duration.between(now,TruckShift.at(now).end).toMillis().coerceIn(1L,60_000L)
+        val delay=java.time.Duration.between(now,now.toLocalDate().plusDays(1).atStartOfDay()).toMillis().coerceIn(1L,60_000L)
         syncUiHandler.postDelayed(atualizarTurnoCaminhoes,minOf(delay,60000L))
     }
     private fun abrirCaminhoes() {diaCaminhoes="";corteCaminhoes=null;caminhoes()}
@@ -3185,63 +3284,47 @@ class MainActivity : Activity() {
     private fun historicoCaminhoes() {
         val now=java.time.LocalDateTime.now(relogioCaminhoes)
         AlertDialog.Builder(this).setTitle("Histórico de caminhões")
-            .setItems(arrayOf("Escolher data de início do turno","Todos os registros")) {_,option->
+            .setItems(arrayOf("Escolher data","Todos os registros")) {_,option->
                 if(option==1) {diaCaminhoes="todos";corteCaminhoes=null;caminhoes()}
-                else escolherDiaCaminhao(RainRecords.date(diaCaminhoes)?:TruckShift.at(now).date) {date->diaCaminhoes=TruckRecords.label(date);corteCaminhoes=null;caminhoes()}
+                else escolherDiaCaminhao(RainRecords.date(diaCaminhoes)?:now.toLocalDate()) {date->diaCaminhoes=TruckRecords.label(date);corteCaminhoes=null;caminhoes()}
             }.setNegativeButton("Cancelar",null).show()
     }
     private fun caminhoes() {
         if(!exigirGestor()) return
         val column=pagina("Controle de caminhões")
-        themeScreen={caminhoes()}
-        telaAtual="caminhoes";refreshList={caminhoes()}
+        themeScreen={caminhoes()};telaAtual="caminhoes";refreshList={caminhoes()}
         val now=java.time.LocalDateTime.now(relogioCaminhoes)
-        val shift=teamStore!!.team.substringAfterLast('_')
         val live=diaCaminhoes.isBlank()
-        if(live&&periodoCaminhoesMostrado!=TruckShift.at(now).key) corteCaminhoes=null
-        val selectedDate=RainRecords.date(diaCaminhoes)
-        val interval=if(live) TruckShift.active(shift,now) else selectedDate?.let {TruckShift.period(shift,it)}
-        val cutoff=interval?.let {period->
-            corteCaminhoes?.let {hour->TruckShift.cutoff(period,hour)}?:if(live) now else period.end
-        }
-        val period=if(diaCaminhoes=="todos") "Histórico • todos os registros" else interval?.let {
-            (if(live) "Turno atual\n" else "Histórico\n")+it.label()+cutoff?.let {end->"\nAté ${end.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}"}.orEmpty()
-        }?:"Turno $shift • ${TruckShift.hours(shift)}\nFora do horário deste turno • lista ativa vazia"
-        column.addView(texto(TeamPolicy.label(teamStore!!.team),17f,palette.accent))
-        column.addView(texto(period,16f))
-        acoes(column,"Turno atual" to {abrirCaminhoes()},"Histórico" to {historicoCaminhoes()})
-        if(interval!=null) column.addView(botao("Até que horas: ${corteCaminhoes?.toString()?:if(live) "agora" else "fim do turno"}") {
-            val initial=corteCaminhoes?:if(live) now.toLocalTime() else interval.end.toLocalTime()
-            TimePickerDialog(this,{_,hour,minute->
-                val value=java.time.LocalTime.of(hour,minute)
-                try {TruckShift.cutoff(interval,value);corteCaminhoes=value;caminhoes()}
-                catch(error:IllegalArgumentException) {noticeCaminhao(error.message?:"Confira o horário.")}
-            },initial.hour,initial.minute,true).show()
+        val day=if(diaCaminhoes=="todos") null else RainRecords.date(diaCaminhoes)?:now.toLocalDate()
+        val cutoff=if(day!=null&&corteCaminhoes!=null) java.time.LocalDateTime.of(day,corteCaminhoes) else null
+        val period=if(day==null) "Todos os registros" else "Data: ${TruckRecords.label(day)}"+(cutoff?.let {" • até ${it.toLocalTime()}"}.orEmpty())
+        column.addView(texto(period,17f,palette.accent))
+        acoes(column,"Hoje" to {abrirCaminhoes()},"Histórico" to {historicoCaminhoes()})
+        if(day!=null) column.addView(botao("Até que horas: ${corteCaminhoes?.toString()?:"dia inteiro"}") {
+            val initial=corteCaminhoes?:now.toLocalTime()
+            TimePickerDialog(this,{_,hour,minute->corteCaminhoes=java.time.LocalTime.of(hour,minute);caminhoes()},initial.hour,initial.minute,true).show()
         })
         if(corteCaminhoes!=null) column.addView(botao("Remover horário de corte") {corteCaminhoes=null;caminhoes()})
         column.addView(botao("+ Registrar entrada",true) {editarCaminhao(-1)})
-        val original=dados("caminhoes")
-        val snapshot=if(diaCaminhoes=="todos") TruckShift.Snapshot(TruckRecords.rows(original,null),TruckRecords.summary(original,null))
-            else TruckShift.snapshot(original,interval,cutoff)
-        val rows=snapshot.rows;val summary=snapshot.summary
-        column.addView(texto("Entradas: ${summary.entries} • Saídas: ${summary.exits}\nAguardando saída neste período: ${summary.pending}",16f))
-        column.addView(texto("A lista zera na troca de turno. Os registros anteriores ficam no Histórico.",14f))
+        val all=if(cutoff==null) dados("caminhoes") else TruckRecords.until(dados("caminhoes"),cutoff)
+        val rows=TruckRecords.rows(all,day,includeOldPending=live)
+        val baseSummary=TruckRecords.summary(all,day)
+        val summary=baseSummary.copy(pending=rows.count {it.optString("saida").isBlank()})
+        column.addView(texto("Entradas: ${summary.entries} • Saídas: ${summary.exits}\nAguardando saída: ${summary.pending}",16f))
+        column.addView(texto("As entradas sem saída continuam visíveis, mesmo ao virar o dia. O histórico permanece salvo.",14f))
         val waitAt=cutoff?:now
-        val longest=rows.mapNotNull {FieldWorkflow.waitMinutes(it,waitAt)}.maxOrNull()?:0L
-        for(record in rows) column.addView(cartao("Caminhão ${record.optString("numero")} • Turno ${record.optString("turno")}",TruckRecords.details(record)+
-            FieldWorkflow.waitMinutes(record,waitAt)?.let {minutes->"\nEspera neste período: ${FieldWorkflow.waitLabel(minutes)}"+(if(minutes==longest&&minutes>0) " • Maior espera" else "")}.orEmpty()) {
+        for(record in rows) column.addView(cartao("Caminhão ${record.optString("numero")}",TruckRecords.details(record)+
+            FieldWorkflow.waitMinutes(record,waitAt)?.let {"\nPermanência: ${FieldWorkflow.waitLabel(it)}"}.orEmpty()) {
             AlertDialog.Builder(this).setTitle("Caminhão ${record.optString("numero")}")
                 .setItems(arrayOf("Registrar saída / editar entrada","Excluir e manter no histórico","Histórico de correções")) {_,option->
                     if(option==2) historicoCorrecoes("caminhoes",record.optString("id")) else comRegistroAtual("caminhoes",record.optString("id")) {index->if(option==0) editarCaminhao(index) else remover("caminhoes",index) {caminhoes()}}
                 }.show()
-        }.apply {if(longest>0&&FieldWorkflow.waitMinutes(record,waitAt)==longest) (background as? GradientDrawable)?.setStroke(dp(2),palette.favorite)},LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
+        },LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
         if(rows.isEmpty()) column.addView(texto("Nenhum caminhão neste período.",15f))
-        val report=FieldReports.trucks(TeamPolicy.label(teamStore!!.team),period,rows,summary)
+        val report=FieldReports.trucks("",period,rows,summary)
         relatorioAtual={report}
-        column.addView(botao("Compartilhar caminhões") {
-            compartilharRelatorio(report)
-        })
-        periodoCaminhoesMostrado=TruckShift.at(now).key
+        column.addView(botao("Compartilhar caminhões") {compartilharRelatorio(report)})
+        periodoCaminhoesMostrado=now.toLocalDate().toString()
         if(live) agendarViradaCaminhoes(now)
     }
     private fun editarCaminhao(idx:Int) {
@@ -3268,20 +3351,11 @@ class MainActivity : Activity() {
         val entryButton=ui.button(body,"Data da entrada: ${TruckRecords.label(entryDay)}",true) {}
         entryButton.setOnClickListener {escolherDiaCaminhao(entryDay) {day->manualDate=true;entryDay=day;entryButton.text="Data da entrada: ${TruckRecords.label(day)}"}}
         val arrival=ui.field(body,"Entrada (HH:mm)").apply {setText(draft?.optString("chegada")?:current?.optString("chegada").orEmpty());inputType=android.text.InputType.TYPE_CLASS_DATETIME or android.text.InputType.TYPE_DATETIME_VARIATION_TIME}
-        ui.add(body,ui.text("Turno $shift: ${TruckShift.hours(shift)}. Informe a data real da entrada.",13f),5)
-        arrival.addTextChangedListener(object:android.text.TextWatcher {
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-            override fun afterTextChanged(s:android.text.Editable?) {}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {
-                if(current==null&&selectedStart!=null&&!manualDate) TruckRecords.time(s.toString())?.let {hour->
-                    entryDay=TruckShift.entryDate(selectedStart,shift,hour);entryButton.text="Data da entrada: ${TruckRecords.label(entryDay)}"
-                }
-            }
-        })
+        ui.add(body,ui.text("Informe a data e os horários reais de entrada e saída.",13f),5)
         val departure=ui.field(body,"Saída (HH:mm), opcional").apply {setText(draft?.optString("saida")?:current?.optString("saida").orEmpty());inputType=android.text.InputType.TYPE_CLASS_DATETIME or android.text.InputType.TYPE_DATETIME_VARIATION_TIME}
         val exitButton=ui.button(body,"Data da saída: ${exitDay?.let(TruckRecords::label)?:"automática"}",true) {}
         exitButton.setOnClickListener {escolherDiaCaminhao(exitDay?:entryDay) {day->exitDay=day;exitButton.text="Data da saída: ${TruckRecords.label(day)}"}}
-        ui.add(body,ui.text("Sem data de saída escolhida, um horário menor que a entrada será registrado no dia seguinte. Deixe a saída vazia enquanto o caminhão estiver na frente.",13f),8)
+        ui.add(body,ui.text("Sem data de saída escolhida, um horário menor que a entrada será registrado no dia seguinte. Deixe a saída vazia enquanto o caminhão estiver no local.",13f),8)
         ui.button(body,"Preencher entrada agora",true) {
             manualDate=true;entryDay=java.time.LocalDate.now(relogioCaminhoes);entryButton.text="Data da entrada: ${TruckRecords.label(entryDay)}"
             arrival.setText(java.time.LocalTime.now(relogioCaminhoes).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
@@ -3299,12 +3373,9 @@ class MainActivity : Activity() {
             .setView(ScrollView(this).apply {addView(body)}).setNegativeButton("Fechar e guardar rascunho",null).setPositiveButton("Salvar",null).create()
         dialog.setOnShowListener {dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if(!acessoConfirmado||chaveSessao()!=formSession||!exigirGestor()) return@setOnClickListener
+            if(TruckRecords.time(arrival.text.toString())==null) {arrival.error="Informe um horário válido (HH:mm).";return@setOnClickListener}
             val record=try {TruckRecords.build(draft?.optJSONObject("registroBase")?:current,number.text.toString(),arrival.text.toString(),departure.text.toString(),entryDay,exitDay,teamStore!!.team)}
                 catch(error:IllegalArgumentException) {noticeCaminhao(error.message?:"Confira os dados do caminhão.");return@setOnClickListener}
-            if(current==null||entryDay!=TruckRecords.entryDay(current)||record.optString("chegada")!=current.optString("chegada")) {
-                try {TruckShift.requireEntry(shift,TruckShift.entry(record)!!)}
-                catch(error:IllegalArgumentException) {arrival.error=error.message;return@setOnClickListener}
-            }
             val all=dados("caminhoes")
             if(!colocarRegistro(all,if(current==null) -1 else 0,record)) return@setOnClickListener
             guardar("caminhoes",all);rascunhos().clear(draftKey);salvarRascunhoAtivo=null;dialog.dismiss();caminhoes()
@@ -3320,12 +3391,13 @@ class MainActivity : Activity() {
             if(!opened.salvar()) {Toast.makeText(this,"Não foi possível salvar a pintura. Confira o espaço do celular e tente novamente.",Toast.LENGTH_LONG).show();return}
             Toast.makeText(this,"Pintura salva neste celular",Toast.LENGTH_SHORT).show()
         }
-        gpsTracker?.stop()
         themeScreen={biblioteca()}
         refreshList = { biblioteca() }
         telaAtual = "biblioteca"
         returnToParent = { inicio() }
         mapa = null
+        if(opened!=null) gpsWarmupDeadline=SystemClock.elapsedRealtime()+30_000
+        prepararGps()
         chaveAtual = ""
         status = null
         teamSync?.available(hasWindowFocus())
@@ -3457,7 +3529,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams(
                 dp(62), dp(62), Gravity.BOTTOM or Gravity.END
             ).apply {
-                bottomMargin = dp(22)
+                bottomMargin = dp(146)
                 rightMargin = dp(22)
             }
         )
@@ -3789,6 +3861,7 @@ class MainActivity : Activity() {
         data: Intent?
     ) {
         super.onActivityResult(requestCode, resultCode, data)
+        if(requestCode==PhotoCapture.REQUEST) {PhotoCapture.complete(applicationContext,resultCode==RESULT_OK);processarFotoCamera();return}
         if(requestCode==8820) {
             val input=assistantVoiceInput;val session=assistantVoiceSession
             assistantVoiceInput=null;assistantVoiceSession=""
@@ -3999,6 +4072,8 @@ class MainActivity : Activity() {
             11f,
             0xFFB9D7C4.toInt()
         )
+        status?.setOnClickListener {estadoGps()}
+        status?.contentDescription="Estado do sinal GPS; toque para detalhes"
         status?.maxLines = 2
         status?.ellipsize = android.text.TextUtils.TruncateAt.END
         info.addView(status)
@@ -4035,7 +4110,7 @@ class MainActivity : Activity() {
             val total = visual.hectaresPintados()?.let {
                 String.format(Locale("pt", "BR"), "%.2f ha", it)
             } ?: "—"
-            resumoArea.text = "Destaque: $destaque    •    Total: $total"
+            resumoArea.text = if(visual.modo==7) "Contorno: ${visual.quantidadePontos()} pontos • $destaque | Total: $total" else "Área: $destaque • Total: $total"
         }
         visual.aoAtualizarArea = atualizarArea
         // Recalcular após a criação da tela e após restaurar as pinturas.
@@ -4045,6 +4120,12 @@ class MainActivity : Activity() {
         })
         atualizarArea()
 
+        val atalhos=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;setPadding(dp(8),dp(5),dp(8),dp(5));setBackgroundColor(palette.surface)}
+        for((label,action) in listOf<Pair<String,()->Unit>>(
+            "Mover" to {if(visual.pinturaEmAndamento()) AlertDialog.Builder(this).setTitle("Descartar o contorno em edição?").setMessage("As pinturas já salvas serão mantidas.").setNegativeButton("Continuar editando",null).setPositiveButton("Descartar") {_,_->visual.cancelarFerramenta();atualizarControlesMapa?.invoke()}.show() else {visual.cancelarFerramenta();atualizarControlesMapa?.invoke()}},
+            "Pintar" to {ferramenta(7)},"Desfazer" to {visual.desfazer()},"Refazer" to {visual.refazer()}
+        )) atalhos.addView(botao(label,acao=action).apply {textSize=12f},LinearLayout.LayoutParams(0,dp(54),1f).apply {marginStart=dp(2);marginEnd=dp(2)})
+        base.addView(atalhos,FrameLayout.LayoutParams(-1,dp(66),Gravity.BOTTOM))
         val controles = LinearLayout(this).apply {
             tag = "controlesPintura"
             gravity = Gravity.CENTER
@@ -4058,30 +4139,33 @@ class MainActivity : Activity() {
             })
         }
         controle("+ Ponto") { visual.adicionarPontoCentral() }
-        controle("Desfazer") { visual.desfazer() }
-        controle("Concluir") {
+        controle("Voltar ponto") { visual.desfazer() }
+        controle("Fechar área") {
             if (visual.modo == 7) {
                 if (visual.fecharArea()) escolherCor()
             } else visual.concluirMedida()
         }
         controle("Sair") { visual.cancelarFerramenta() }
         base.addView(controles, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            bottomMargin = dp(94)
+            bottomMargin = dp(76)
         })
         atualizarControlesMapa = {
             controles.visibility = if (visual.modo in 7..9) View.VISIBLE else View.GONE
+            if(visual.modo==7) resumoArea.contentDescription="Contorno em edição, ${visual.quantidadePontos()} pontos"
         }
+        visual.aoAtualizarFerramenta={atualizarControlesMapa?.invoke()}
+        atualizarControlesMapa?.invoke()
         base.addView(
             cab,
             FrameLayout.LayoutParams(-1, -2, Gravity.TOP)
         )
 
         base.addView(
-            redondo("+") { menu() },
+            redondo("⋯") { menu() },
             FrameLayout.LayoutParams(
                 dp(62), dp(62), Gravity.BOTTOM or Gravity.END
             ).apply {
-                bottomMargin = dp(22)
+                bottomMargin = dp(146)
                 rightMargin = dp(22)
             }
         )
@@ -4093,114 +4177,68 @@ class MainActivity : Activity() {
     }
 
     private fun menu() {
-        val v = mapa ?: return
-        val ativo = v.modo in 7..9
-        val opcoes = if (ativo) arrayOf(
-            "Adicionar ponto", "Desfazer ponto", "Concluir",
-            "Cancelar ferramenta", "Pintar talhão", "Medir área",
-            "Medir distância", "Pincel", "Borracha", "GPS", "Salvar mapa pintado"
-        ) else arrayOf(
-            "Pintar talhão", "Medir área", "Medir distância", "Pincel",
-            "Borracha", "Desfazer", "Excluir última pintura",
-            "GPS", "Salvar mapa pintado", "Voltar aos mapas"
+        val v=mapa?:return
+        val actions=listOf<Pair<String,()->Unit>>(
+            "Medir área" to {ferramenta(8)},"Medir distância" to {ferramenta(9)},
+            "Pincel livre" to {ferramenta(1)},"Borracha" to {ferramenta(2)},
+            "Cor da pintura" to {escolherCor()},"Sinal GPS" to {estadoGps()},
+            "Enviar mapa pintado" to {compartilharImagemMapa(chaveAtual)},
+            "Salvar imagem do mapa" to {v.salvar();salvarImagemMapa()},
+            "Repor orientação original" to {v.reporOrientacao()},
+            "Excluir última pintura" to {AlertDialog.Builder(this).setTitle("Excluir a última pintura?").setMessage("Você poderá usar Desfazer enquanto este mapa estiver aberto.").setNegativeButton("Cancelar",null).setPositiveButton("Excluir") {_,_->v.excluirUltimaPintura()}.show()},
+            "Ajuda" to {AlertDialog.Builder(this).setTitle("Como usar o mapa").setMessage(ScreenHelp.text("Mapas")).setPositiveButton("Entendi",null).show()}
         )
-        val navigation=arrayOf("Compartilhar mapa pintado","Repor orientação original (0°)","Como girar o mapa","Ajuda do mapa")
-        AlertDialog.Builder(this).setTitle("Ferramentas")
-            .setItems(opcoes+navigation) { _, i ->
-                if(i>=opcoes.size) {
-                    when(i-opcoes.size) {
-                        0->compartilharImagemMapa(chaveAtual)
-                        1->v.reporOrientacao()
-                        2->AlertDialog.Builder(this).setTitle("Girar, aproximar e mover").setMessage("Coloque dois dedos no mapa e gire livremente. Afaste ou aproxime os dedos para mudar o zoom. Arraste com dois dedos para mover. O botão 0° repõe a orientação original do PDF; o GPS, as pinturas e as medidas acompanham o mapa.").setPositiveButton("Entendi",null).show()
-                        3->AlertDialog.Builder(this).setTitle("Como usar o mapa").setMessage(ScreenHelp.text("Mapas")+"\n\nUse o menu + para escolher pintura, medida e GPS. Com a ferramenta ativa, use os controles para adicionar pontos e concluir. A georreferência pertence ao PDF; girar a visualização não altera as coordenadas.").setPositiveButton("Entendi",null).show()
-                    }
-                    return@setItems
-                }
-                if (ativo) when (i) {
-                    0 -> v.adicionarPontoCentral()
-                    1 -> v.desfazer()
-                    2 -> if (v.modo == 7) {
-                        if (v.fecharArea()) escolherCor()
-                    } else v.concluirMedida()
-                    3 -> { v.cancelarFerramenta(); atualizarControlesMapa?.invoke() }
-                    4 -> ferramenta(7)
-                    5 -> ferramenta(8)
-                    6 -> ferramenta(9)
-                    7 -> ferramenta(1)
-                    8 -> ferramenta(2)
-                    9 -> alternarAcompanhamentoGps()
-                    10 -> { v.salvar(); salvarImagemMapa() }
-                } else when (i) {
-                    0 -> ferramenta(7)
-                    1 -> ferramenta(8)
-                    2 -> ferramenta(9)
-                    3 -> ferramenta(1)
-                    4 -> ferramenta(2)
-                    5 -> v.desfazer()
-                    6 -> AlertDialog.Builder(this).setTitle("Excluir última pintura?")
-                        .setPositiveButton("Excluir") { _, _ -> v.desfazer() }
-                        .setNegativeButton("Cancelar", null).show()
-                    7 -> alternarAcompanhamentoGps()
-                    8 -> { v.salvar(); salvarImagemMapa() }
-                    9 -> biblioteca()
-                }
-            }.show()
+        AlertDialog.Builder(this).setTitle("Outras ferramentas").setItems(actions.map {it.first}.toTypedArray()) {_,i->actions[i].second()}.show()
     }
 
     private fun ferramenta(tipo: Int, manterPontos: Boolean = false) {
         val v = mapa ?: return
+        if(!manterPontos&&v.pinturaEmAndamento()) {
+            if(tipo==v.modo) return
+            AlertDialog.Builder(this).setTitle("Trocar de ferramenta?").setMessage("O contorno em edição será descartado; as pinturas salvas permanecem.").setNegativeButton("Continuar editando",null)
+                .setPositiveButton("Trocar") {_,_->v.cancelarFerramenta();v.iniciar(tipo);atualizarControlesMapa?.invoke()}.show();return
+        }
         if (!manterPontos) v.iniciar(tipo)
         raiz?.findViewWithTag<View>("painel")?.let { raiz?.removeView(it) }
         atualizarControlesMapa?.invoke()
     }
 
     private fun escolherCor() {
-        val nomes = arrayOf(
-            "Amarelo", "Verde", "Azul", "Vermelho",
-            "Laranja", "Roxo", "Rosa", "Ciano"
-        )
-
-        val cores = intArrayOf(
-            0xFFFACC15.toInt(),
-            0xFF22C55E.toInt(),
-            0xFF3B82F6.toInt(),
-            0xFFEF4444.toInt(),
-            0xFFF97316.toInt(),
-            0xFFA855F7.toInt(),
-            0xFFEC4899.toInt(),
-            0xFF06B6D4.toInt()
-        )
-
-        AlertDialog.Builder(this)
-            .setTitle("Cor")
-            .setItems(nomes) { _, i ->
-                mapa?.corPintura = cores[i]
-
-                if (
-                    mapa?.modo == 7 &&
-                    mapa?.areaFechada == true
-                ) {
-                    AlertDialog.Builder(this)
-                        .setTitle("Transparência")
-                        .setItems(
-                            arrayOf(
-                                "25%",
-                                "40% (recomendado)",
-                                "60%"
-                            )
-                        ) { _, a ->
-                            mapa?.opacidade =
-                                intArrayOf(64, 102, 153)[a]
-
-                            if (mapa?.salvarArea() == true) {
-                                raiz?.findViewWithTag<View>("painel")
-                                    ?.let { raiz?.removeView(it) }
-                                mapa?.cancelarFerramenta()
-                                atualizarControlesMapa?.invoke()
-                            }
-                        }.show()
-                }
-            }.show()
+        val visual=mapa?:return
+        val body=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(10),dp(18),dp(10))}
+        val names=listOf("Amarelo","Verde","Azul","Vermelho","Laranja","Roxo","Rosa","Ciano")
+        val colors=listOf(0xFFFACC15.toInt(),0xFF22C55E.toInt(),0xFF3B82F6.toInt(),0xFFEF4444.toInt(),0xFFF97316.toInt(),0xFFA855F7.toInt(),0xFFEC4899.toInt(),0xFF06B6D4.toInt())
+        var chosen=visual.corPintura
+        val selected=texto("Cor: ${names.getOrElse(colors.indexOf(chosen)) {"personalizada"}}",16f)
+        body.addView(selected)
+        for(indices in colors.indices.chunked(4)) {
+            val row=LinearLayout(this)
+            for(i in indices) row.addView(Button(this).apply {
+                text=names[i];textSize=11f;isAllCaps=false;minHeight=dp(52);setTextColor(Color.BLACK)
+                background=GradientDrawable().apply {setColor(colors[i]);cornerRadius=dp(10).toFloat();setStroke(dp(2),palette.border)}
+                contentDescription="Cor ${names[i]}";setOnClickListener {chosen=colors[i];selected.text="Cor: ${names[i]}"}
+            },LinearLayout.LayoutParams(0,dp(52),1f).apply {setMargins(dp(3),dp(4),dp(3),dp(4))})
+            body.addView(row)
+        }
+        val label=texto("",15f);body.addView(label)
+        val alpha=SeekBar(this).apply {max=60;progress=(visual.opacidade*100/255-20).coerceIn(0,60)}
+        fun percent()=alpha.progress+20
+        fun update() {label.text="Intensidade da cor: ${percent()}% • o mapa continua visível"}
+        alpha.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(v:SeekBar?,value:Int,user:Boolean) {update()}
+            override fun onStartTrackingTouch(v:SeekBar?) {}
+            override fun onStopTrackingTouch(v:SeekBar?) {}
+        });body.addView(alpha);update()
+        val area=visual.hectaresEmDestaque()
+        if(visual.modo==7&&visual.areaFechada) body.addView(texto(area?.let {String.format(Locale("pt","BR"),"Área aproximada: %.4f ha",it)}?:"O PDF não permite calcular hectares; o contorno poderá ser salvo.",14f))
+        val dialog=AlertDialog.Builder(this).setTitle(if(visual.areaFechada) "Salvar pintura" else "Cor da pintura").setView(ScrollView(this).apply {addView(body)})
+            .setNegativeButton("Voltar ao contorno",null).setPositiveButton("Salvar",null).create()
+        dialog.setOnShowListener {dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            visual.corPintura=chosen;visual.opacidade=percent()*255/100
+            getSharedPreferences("estilo_pintura",0).edit().putInt("cor",chosen).putInt("opacidade",visual.opacidade).apply()
+            if(visual.modo==7&&visual.areaFechada&&!visual.salvarArea()) {Toast.makeText(this,"Confira os pontos antes de salvar.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            dialog.dismiss();visual.invalidate();atualizarControlesMapa?.invoke()
+        }};dialog.show()
     }
 
     private fun alternarAcompanhamentoGps() {
@@ -4211,7 +4249,8 @@ class MainActivity : Activity() {
     }
 
     private fun iniciarGps(solicitarPermissao: Boolean = true) {
-        if (mapa == null) return
+        if(mapa==null&&!foregroundGps) return
+        if(mapa!=null) syncUiHandler.removeCallbacks(encerrarPreparoGps)
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             gpsTracker?.stop()
             mapa?.gpsDesatualizado()
@@ -4223,7 +4262,9 @@ class MainActivity : Activity() {
             return
         }
         val tracker = gpsTracker ?: MapLocationTracker(this) { location, fresh, message ->
-            local = location?.takeIf { fresh }
+            local = location?.takeIf { fresh&&it.accuracy<=50f }
+            gpsMessage=message
+            gpsDialogStatus?.text=message+"\n\nBusca por satélite, independente da internet. A precisão melhora com céu aberto."
             location?.let { mapa?.atualizarGps(it.latitude, it.longitude, fresh, it.accuracy) }
             status?.text = mapa?.statusLocalizacao(message) ?: message
         }.also { gpsTracker = it }
@@ -4271,6 +4312,8 @@ class MainActivity : Activity() {
     override fun onBackPressed() { voltarTela() }
 
     override fun onPause() {
+        foregroundGps=false;local=null
+        syncUiHandler.removeCallbacks(encerrarPreparoGps)
         gpsTracker?.stop()
         salvarRascunhoAtivo?.invoke()
         super.onPause()
@@ -4337,6 +4380,47 @@ class MapaView(context: Context) : View(context) {
     private val coresLinhas = mutableListOf<Int>()
 
     private var linhaAtual: MutableList<PointF>? = null
+    private data class Snapshot(val areas:List<List<PointF>>,val colors:List<Int>,val lines:List<List<PointF>>,val lineColors:List<Int>)
+    private fun snapshot()=Snapshot(areas.map {line->line.map {PointF(it.x,it.y)}},coresAreas.toList(),linhas.map {line->line.map {PointF(it.x,it.y)}},coresLinhas.toList())
+    private val history=DrawingHistory<Snapshot>({state->state.areas.sumOf {it.size}+state.lines.sumOf {it.size}})
+    private var beforeEdit:Snapshot?=null
+    private var beforeStroke:Snapshot?=null
+    private val redoPoints=mutableListOf<PointF>()
+    var aoAtualizarFerramenta:(()->Unit)?=null
+    private fun restore(state:Snapshot) {
+        areas.clear();areas.addAll(state.areas.map {line->line.map {PointF(it.x,it.y)}.toMutableList()});coresAreas.clear();coresAreas.addAll(state.colors)
+        linhas.clear();linhas.addAll(state.lines.map {line->line.map {PointF(it.x,it.y)}.toMutableList()});coresLinhas.clear();coresLinhas.addAll(state.lineColors)
+    }
+    private fun draftFile()=File(context.filesDir,"rascunhos_pintura/${id.replace(Regex("[^A-Za-z0-9_-]"),"_")}.json")
+    private fun saveDraft() {
+        if(id.isBlank()) return
+        val file=draftFile()
+        if(modo!=7||pontos.isEmpty()||areaEmEdicao>=0) {file.delete();return}
+        try {
+            val raw=JSONObject().put("width",imagem?.width).put("height",imagem?.height)
+                .put("points",JSONArray(pontos.map {JSONObject().put("x",it.x).put("y",it.y)}))
+            file.parentFile?.mkdirs();val temp=File(file.parentFile,file.name+".tmp");temp.writeText(raw.toString());check(temp.renameTo(file))
+        } catch(_:Exception) { }
+    }
+    private fun restoreDraft() {
+        try {
+            val raw=JSONObject(draftFile().readText());val image=imagem?:return
+            if(raw.optInt("width")!=image.width||raw.optInt("height")!=image.height) return
+            val values=raw.getJSONArray("points");if(values.length() !in 1..500) return
+            val recovered=(0 until values.length()).map {i->val p=values.getJSONObject(i);PointF(p.getDouble("x").toFloat(),p.getDouble("y").toFloat())}
+            if(recovered.any {!it.x.isFinite()||!it.y.isFinite()||it.x !in 0f..image.width.toFloat()||it.y !in 0f..image.height.toFloat()}) return
+            pontos.addAll(recovered);modo=7;areaFechada=false
+        } catch(_:Exception) { }
+    }
+    fun quantidadePontos()=pontos.size
+    private fun appendPoint(point:PointF) {
+        val image=imagem?:return
+        if(point.x !in 0f..image.width.toFloat()||point.y !in 0f..image.height.toFloat()) return
+        if(pontos.size>=500) {aviso("Limite de 500 pontos por contorno. Divida a área em partes.");return}
+        if(pontos.lastOrNull()?.let {hypot(it.x-point.x,it.y-point.y)<0.25f}==true) return
+        pontos.add(point);redoPoints.clear();saveDraft();invalidate();aoAtualizarArea?.invoke();aoAtualizarFerramenta?.invoke()
+    }
+
 
     fun carregar(
         b: Bitmap,
@@ -4344,6 +4428,8 @@ class MapaView(context: Context) : View(context) {
         referencia: GeoPdf?
     ) {
         imagem = b
+        corPintura=context.getSharedPreferences("estilo_pintura",0).getInt("cor",corPintura)
+        opacidade=context.getSharedPreferences("estilo_pintura",0).getInt("opacidade",opacidade).coerceIn(20,204)
         id = chave
         geo = referencia
         acompanharGps(false)
@@ -4351,12 +4437,14 @@ class MapaView(context: Context) : View(context) {
         gpsLon = null
         gpsFresh = false
 
+        modo=0;areaFechada=false;areaEmEdicao=-1;originalEdicao=null
         areas.clear()
         coresAreas.clear()
         linhas.clear()
         coresLinhas.clear()
-        pontos.clear()
+        pontos.clear();redoPoints.clear();history.clear();beforeEdit=null
         restaurar()
+        restoreDraft()
         aoAtualizarArea?.invoke()
         post { aoAtualizarArea?.invoke() }
 
@@ -4370,28 +4458,31 @@ class MapaView(context: Context) : View(context) {
     }
 
     fun iniciar(tipo: Int) {
+        if(areaEmEdicao>=0) cancelarFerramenta()
         modo = tipo
-        pontos.clear()
+        pontos.clear();redoPoints.clear();saveDraft()
         areaFechada = false
         invalidate()
         aoAtualizarArea?.invoke()
     }
 
     fun cancelarFerramenta() {
+        val wasEditing=areaEmEdicao>=0
         if (areaEmEdicao >= 0) {
             // Restaura a pintura anterior caso o usuário cancele a edição.
             originalEdicao?.let { original ->
                 areas.add(areaEmEdicao.coerceIn(0, areas.size), original.map { PointF(it.x, it.y) }.toMutableList())
                 coresAreas.add((areaEmEdicao).coerceIn(0, coresAreas.size), corOriginalEdicao)
-                salvar()
             }
             areaEmEdicao = -1
             originalEdicao = null
         }
+        beforeEdit=null
         modo = 0
-        pontos.clear()
+        pontos.clear();redoPoints.clear();saveDraft()
         areaFechada = false
         linhaAtual = null
+        if(wasEditing) salvar()
         invalidate()
     }
 
@@ -4401,7 +4492,7 @@ class MapaView(context: Context) : View(context) {
             !areaFechada &&
             imagem != null
         ) {
-            pontos.add(viewport.toMap(width/2f,height/2f))
+            appendPoint(viewport.toMap(width/2f,height/2f))
             invalidate()
             aoAtualizarArea?.invoke()
         }
@@ -4412,6 +4503,7 @@ class MapaView(context: Context) : View(context) {
             aviso("Adicione pelo menos 3 pontos")
             return false
         }
+        if(!PaintGeometry.valid(pontos)) {aviso("O contorno precisa formar uma área sem cruzar suas próprias linhas. Confira os pontos e tente novamente.");return false}
         areaFechada = true
         invalidate()
         aoAtualizarArea?.invoke()
@@ -4433,20 +4525,12 @@ class MapaView(context: Context) : View(context) {
             pontos.size < 3
         ) return false
 
-        if (areaEmEdicao in areas.indices) {
-            areas.removeAt(areaEmEdicao)
-            coresAreas.removeAt(areaEmEdicao)
-        }
-        areaEmEdicao = -1
-        originalEdicao = null
-        areas.add(
-            pontos.map {
-                PointF(it.x, it.y)
-            }.toMutableList()
-        )
-        coresAreas.add(corAtual())
-
-        pontos.clear()
+        if(!PaintGeometry.valid(pontos)) return false
+        history.record(beforeEdit?:snapshot())
+        val at=if(areaEmEdicao>=0) areaEmEdicao.coerceAtMost(areas.size) else areas.size
+        areas.add(at,pontos.map {PointF(it.x,it.y)}.toMutableList());coresAreas.add(at,corAtual())
+        areaEmEdicao=-1;originalEdicao=null;beforeEdit=null
+        pontos.clear();redoPoints.clear();modo=0;saveDraft()
         areaFechada = false
         salvar()
         invalidate()
@@ -4454,23 +4538,24 @@ class MapaView(context: Context) : View(context) {
     }
 
     fun desfazer() {
-        when {
-            pontos.isNotEmpty() -> {
-                areaFechada = false
-                pontos.removeAt(pontos.lastIndex)
-            }
-            linhas.isNotEmpty() -> {
-                linhas.removeAt(linhas.lastIndex)
-                coresLinhas.removeAt(coresLinhas.lastIndex)
-            }
-            areas.isNotEmpty() -> {
-                areas.removeAt(areas.lastIndex)
-                coresAreas.removeAt(coresAreas.lastIndex)
-            }
+        if(modo in 7..9) {if(pontos.isEmpty()) return;redoPoints.add(pontos.removeAt(pontos.lastIndex));areaFechada=false;saveDraft()}
+        else {
+            val state=history.undo(snapshot())?:return
+            restore(state);salvar()
         }
-        salvar()
-        invalidate()
-        aoAtualizarArea?.invoke()
+        invalidate();aoAtualizarArea?.invoke();aoAtualizarFerramenta?.invoke()
+    }
+    fun refazer() {
+        if(modo in 7..9) {if(redoPoints.isEmpty()) return;pontos.add(redoPoints.removeAt(redoPoints.lastIndex));saveDraft()}
+        else {val state=history.redo(snapshot())?:return;restore(state);salvar()}
+        invalidate();aoAtualizarArea?.invoke();aoAtualizarFerramenta?.invoke()
+    }
+    fun excluirUltimaPintura() {
+        if(linhas.isEmpty()&&areas.isEmpty()) return
+        history.record(snapshot())
+        if(linhas.isNotEmpty()) {linhas.removeAt(linhas.lastIndex);coresLinhas.removeAt(coresLinhas.lastIndex)}
+        else {areas.removeAt(areas.lastIndex);coresAreas.removeAt(coresAreas.lastIndex)}
+        salvar();invalidate();aoAtualizarArea?.invoke()
     }
 
     fun concluirMedida() {
@@ -4809,6 +4894,7 @@ class MapaView(context: Context) : View(context) {
 
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if(modo in 1..2) beforeStroke=snapshot()
                 anteriorX = e.x
                 anteriorY = e.y
                 inicioToqueX = e.x
@@ -4852,6 +4938,7 @@ class MapaView(context: Context) : View(context) {
 
             MotionEvent.ACTION_CANCEL -> {verticeSelecionado=-1;inicioPincel=null;linhaAtual=null}
             MotionEvent.ACTION_UP -> {
+                if(modo in 7..9&&!arrastou&&!areaFechada&&verticeSelecionado<0) appendPoint(PointF(x,y))
                 if (modo == 0 && !arrastou && hypot(e.x - inicioToqueX, e.y - inicioToqueY) < 14f * resources.displayMetrics.density) {
                     abrirAreaPintada(x, y)
                 }
@@ -4860,7 +4947,7 @@ class MapaView(context: Context) : View(context) {
                 }
                 verticeSelecionado=-1;inicioPincel=null;linhaAtual=null
                 if(modo==2&&!arrastou) apagar(x,y)
-                if(modo==1||modo==2) salvar()
+                if(modo==1||modo==2) {beforeStroke?.takeIf {it!=snapshot()}?.let(history::record);beforeStroke=null;salvar()}
             }
         }
 
@@ -4882,8 +4969,9 @@ class MapaView(context: Context) : View(context) {
             }
         }
 
+        val hit=areaSelecionada(x,y)
         for (i in areas.indices.reversed()) {
-            if (
+            if (i==hit||
                 areas[i].any {
                     hypot(it.x - x, it.y - y) < raio
                 }
@@ -4940,6 +5028,7 @@ class MapaView(context: Context) : View(context) {
             .setTitle("Talhão pintado")
             .setMessage(descricao)
             .setPositiveButton("Editar") { _, _ ->
+                beforeEdit=snapshot()
                 val vertices = areas.removeAt(i)
                 val cor = coresAreas.removeAt(i)
                 areaEmEdicao = i
@@ -4959,6 +5048,7 @@ class MapaView(context: Context) : View(context) {
                     .setTitle("Apagar esta pintura?")
                     .setMessage(descricao)
                     .setPositiveButton("Apagar") { _, _ ->
+                        history.record(snapshot())
                         areas.removeAt(i)
                         coresAreas.removeAt(i)
                         salvar()
@@ -5018,6 +5108,7 @@ class MapaView(context: Context) : View(context) {
     }
 
     fun hectaresEmDestaque(): Double? = when {
+        modo==7&&pontos.size<3 -> null
         pontos.size >= 3 -> hectaresDaArea(pontos)
         areas.isNotEmpty() -> hectaresDaArea(areas.last())
         else -> null
@@ -5078,10 +5169,14 @@ class MapaView(context: Context) : View(context) {
             return a
         }
 
+        val savedAreas=areas.map {it.toList()}.toMutableList()
+        val savedColors=coresAreas.toMutableList()
+        if(areaEmEdicao>=0&&originalEdicao!=null) {val at=areaEmEdicao.coerceAtMost(savedAreas.size);savedAreas.add(at,originalEdicao!!);savedColors.add(at,corOriginalEdicao)}
+        saveDraft()
         val j = JSONObject()
-            .put("areas", converter(areas))
+            .put("areas", converter(savedAreas))
             .put("linhas", converter(linhas))
-            .put("coresAreas", JSONArray(coresAreas))
+            .put("coresAreas", JSONArray(savedColors))
             .put("coresLinhas", JSONArray(coresLinhas))
 
         val previous=context.getSharedPreferences("pinturas",0).getString(id,"").orEmpty()
@@ -5091,7 +5186,7 @@ class MapaView(context: Context) : View(context) {
             .edit()
             .putString(id, j.toString())
             .apply()
-        val exported=atualizarResumoMapa()
+        val exported=if(areaEmEdicao>=0) true else atualizarResumoMapa()
         aoAtualizarArea?.invoke()
         if(exported) {aoSalvar?.invoke(dataPinturaPendente);dataPinturaPendente=false}
         return exported

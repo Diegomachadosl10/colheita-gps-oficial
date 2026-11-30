@@ -105,7 +105,7 @@ class LoginActivity : Activity() {
         error is FirebaseNetworkException -> "Sem conexão com o serviço de acesso. Verifique a internet e tente novamente."
         error is FirebaseTooManyRequestsException -> "Muitas tentativas. Aguarde alguns minutos e tente novamente."
         error is FirebaseAuthException -> when (error.errorCode) {
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "Esta matrícula já possui uma senha de acesso. Use Entrar com a mesma matrícula e senha para concluir seu cadastro nesta Beta. Se não conseguir, procure o administrador; não é necessário excluir a conta."
+            "ERROR_EMAIL_ALREADY_IN_USE" -> "Esta matrícula já possui uma senha de acesso. Use Entrar com a mesma matrícula e senha para concluir seu cadastro neste aplicativo. Se não conseguir, procure o administrador; não é necessário excluir a conta."
             "ERROR_USER_DISABLED" -> "Esta conta foi desativada. Procure o administrador principal."
             "ERROR_OPERATION_NOT_ALLOWED" -> "O acesso por senha está indisponível no Firebase. Informe o administrador."
             "ERROR_WEAK_PASSWORD" -> "Escolha uma senha com pelo menos 8 caracteres."
@@ -207,11 +207,11 @@ class LoginActivity : Activity() {
         ui.button(card,"Voltar ao login",true) {if(!busy) login()}
     }
     private fun register(existing: Boolean = false) {
-        if(BetaWorkspace.personalUse) {notice("Esta Beta é de uso pessoal. Entre com sua conta existente; não é necessário cadastrar uma frente.");return}
+        if(BetaWorkspace.personalUse) {notice("Esta versão é de uso pessoal. Entre com sua conta existente; não é necessário cadastrar uma frente.");return}
         if(!existing) {createAccess();return}
         if(auth.currentUser==null) {login();return}
         val card = page(if (existing) "Concluir cadastro" else "Criar conta",
-            "Escolha sua frente e turno. Somente nossa equipe nesta Beta. Supervisores aguardam aprovação de Diego Machado. Operadores, tratoristas e ajudantes aguardam o supervisor da própria frente.")
+            "Escolha sua frente e turno. Somente nossa equipe neste aplicativo. Supervisores aguardam aprovação de Diego Machado. Operadores, tratoristas e ajudantes aguardam o supervisor da própria frente.")
         val matricula = ui.field(card, "Número de matrícula").apply { inputType = InputType.TYPE_CLASS_NUMBER }
         if (existing) {
             matricula.setText(auth.currentUser?.email?.substringBefore("@")?.removePrefix("matricula."))

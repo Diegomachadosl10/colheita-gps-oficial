@@ -15,7 +15,7 @@ internal object TeamPolicy {
         val shift = data["turno"] as? String ?: return null
         return if (front in fronts && shift in shifts) "${front}_$shift" else null
     }
-    fun label(team: String): String = "${fronts[team.substringBeforeLast('_')] ?: "Equipe"} • Turno ${team.substringAfterLast('_')}"
+    fun label(team: String): String = if(BetaWorkspace.personalUse) "Meus registros" else "${fronts[team.substringBeforeLast('_')] ?: "Equipe"} • Turno ${team.substringAfterLast('_')}"
     fun primary(uid: String) = uid == PRIMARY_ADMIN_UID
     fun allowed(uid: String, data: Map<String, Any>?) = primary(uid) ||
         (AccessPolicy.approved(data) && AccessPolicy.role(data) in leafRoles + "supervisor" && team(data) != null)

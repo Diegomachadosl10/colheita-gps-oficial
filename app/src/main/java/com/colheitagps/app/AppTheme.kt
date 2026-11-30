@@ -15,11 +15,11 @@ import android.widget.LinearLayout
 
 internal object AppTheme {
     data class Colors(val background:Int,val surface:Int,val alternate:Int,val text:Int,val muted:Int,val accent:Int,val border:Int,val danger:Int,val favorite:Int) {
-        val primary=0xFF176A42.toInt()
-        val header=0xFF0B3325.toInt()
+        val primary=0xFF136B80.toInt()
+        val header=0xFF142C3A.toInt()
     }
-    private val light=Colors(0xFFF4F7F4.toInt(),Color.WHITE,0xFFEDF3EE.toInt(),0xFF142E21.toInt(),0xFF51675A.toInt(),0xFF176A42.toInt(),0xFFDAE6DC.toInt(),0xFFB42318.toInt(),0xFF946000.toInt())
-    private val dark=Colors(0xFF0C1510.toInt(),0xFF16261D.toInt(),0xFF20362A.toInt(),0xFFF0F7F1.toInt(),0xFFB7CABE.toInt(),0xFFB4E6B5.toInt(),0xFF334B3D.toInt(),0xFFFF9D94.toInt(),0xFFFFD77A.toInt())
+    private val light=Colors(0xFFF4F2EC.toInt(),Color.WHITE,0xFFECEFF2.toInt(),0xFF172E3A.toInt(),0xFF546775.toInt(),0xFF136B80.toInt(),0xFFD8E1E3.toInt(),0xFFB42318.toInt(),0xFF946000.toInt())
+    private val dark=Colors(0xFF111A23.toInt(),0xFF1C2936.toInt(),0xFF253849.toInt(),0xFFF2F5F7.toInt(),0xFFB4C5D0.toInt(),0xFF8FD3DD.toInt(),0xFF354C5C.toInt(),0xFFFF9D94.toInt(),0xFFFFD77A.toInt())
     private fun prefs(context:Context)=context.applicationContext.getSharedPreferences("dm_agro_aparencia",Context.MODE_PRIVATE)
     fun night(context:Context)=prefs(context).getBoolean("noturno",false)
     fun colors(context:Context)=if(night(context)) dark else light
@@ -54,8 +54,8 @@ internal object AppTheme {
         view.setPadding((14*density).toInt(),(12*density).toInt(),(14*density).toInt(),(12*density).toInt())
         view.backgroundTintList=null;view.stateListAnimator=null
         view.setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(p.muted,if(primary) Color.WHITE else p.accent)))
-        view.background=RippleDrawable(ColorStateList.valueOf(0x22187447),GradientDrawable().apply {
-            setColor(if(primary) p.primary else p.surface);cornerRadius=14*density
+        view.background=RippleDrawable(ColorStateList.valueOf(0x22136B80),GradientDrawable().apply {
+            setColor(if(primary) p.primary else p.surface);cornerRadius=10*density
             if(!primary) setStroke(maxOf(1,density.toInt()),p.border)
         },null)
         view.layoutParams=LinearLayout.LayoutParams(-1,-2).apply {topMargin=(10*density).toInt();bottomMargin=(2*density).toInt()}

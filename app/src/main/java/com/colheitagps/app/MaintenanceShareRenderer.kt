@@ -27,7 +27,7 @@ internal object MaintenanceShareRenderer {
                         lines.ifEmpty {listOf("")}
                     }
                 }
-                val teamLines=wrap(team,26f)
+                val teamLines=wrap("",26f)
                 paint.typeface=Typeface.create(Typeface.SANS_SERIF,Typeface.BOLD)
                 val title=wrap("Equipamento ${row.optString("equipamento").ifBlank {"não informado"}}",34f)
                 paint.typeface=Typeface.create(Typeface.SANS_SERIF,Typeface.NORMAL)
@@ -48,7 +48,7 @@ internal object MaintenanceShareRenderer {
                         paint.color=color;paint.textSize=size;paint.typeface=Typeface.create(Typeface.SANS_SERIF,if(bold) Typeface.BOLD else Typeface.NORMAL)
                         canvas.drawText(value,MARGIN,y,paint)
                     }
-                    text("DM AGRO • PENDÊNCIAS",49f,30f,Color.WHITE,true)
+                    text("PENDÊNCIAS",49f,30f,Color.WHITE,true)
                     text("${index+1} de ${rows.size} • $date",84f,23f,0xFFD1E8D3.toInt())
                     var y=149f
                     for(line in teamLines) {text(line,y,26f,0xFF52665B.toInt());y+=STEP}
@@ -73,7 +73,7 @@ internal object MaintenanceShareRenderer {
                             } finally {image.recycle()}
                         }
                     }
-                    text("DM AGRO",height-24f,20f,0xFF52665B.toInt())
+                    text("",height-24f,20f,0xFF52665B.toInt())
                     val file=File(folder,"pendencia-${(index+1).toString().padStart(3,'0')}.png")
                     file.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))};files.add(file)
                 } finally {bitmap.recycle()}

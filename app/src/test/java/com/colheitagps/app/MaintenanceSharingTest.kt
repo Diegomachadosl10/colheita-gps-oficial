@@ -101,8 +101,6 @@ class MaintenanceSharingTest {
         assertEquals("""
             PENDÊNCIAS:
 
-            Santo Inácio • Turno C
-
             Enviado em: 22/11/2026 às 08:45
 
             EQUIPAMENTO - 73018

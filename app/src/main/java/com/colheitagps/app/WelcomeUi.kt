@@ -24,7 +24,7 @@ internal object WelcomeUi {
         ui.add(root,ui.text(BetaWorkspace.SUBTITLE,16f,palette.accent,true).apply { gravity=Gravity.CENTER },0)
         ui.add(root,ui.text(BetaWorkspace.TITLE,15f,palette.muted).apply { gravity=Gravity.CENTER },10)
         val verse=DailyVerse.forDate()
-        val reading=ui.card().apply { background=ui.background(0xFFE2F4D9.toInt(),20);elevation=0f }
+        val reading=ui.card().apply { background=ui.background(0xFFFFF0D5.toInt(),20);elevation=0f }
         ui.add(root,reading,24)
         ui.add(reading,ui.text("VERSÍCULO DO DIA",12f,ui.green,true),0)
         ui.add(reading,ui.text(verse.text,19f,ui.dark).apply { setTextIsSelectable(true) },10)
@@ -34,7 +34,7 @@ internal object WelcomeUi {
             background=ui.background(Color.TRANSPARENT,16).apply { setStroke(ui.dp(1),palette.accent) };setTextColor(palette.accent)
         }
         ui.button(root,"Sobre o aplicativo",true) {
-            AlertDialog.Builder(activity).setTitle("DM AGRO Professional")
+            AlertDialog.Builder(activity).setTitle("DM AGRO")
                 .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\n"+(if(BetaWorkspace.personalUse) "Versão de uso pessoal. Entre com sua conta existente; seus registros abrem diretamente, sem escolher uma frente." else "Entre com matrícula e senha ou solicite seu acesso.")+"\n\nCriado por Diego Machado.")
                 .setPositiveButton("Entendi",null).show()
         }.apply { background=ui.background(Color.TRANSPARENT);setTextColor(palette.accent) }

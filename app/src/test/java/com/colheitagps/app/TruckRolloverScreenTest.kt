@@ -29,7 +29,7 @@ class TruckRolloverScreenTest {
     }
     private fun call(a:MainActivity,name:String,vararg args:Any) {a.javaClass.declaredMethods.first {it.name==name}.apply {isAccessible=true}.invoke(a,*args);Shadows.shadowOf(Looper.getMainLooper()).idle()}
     private fun report(a:MainActivity)=ReflectionHelpers.getField<()->FieldReport?>(a,"relatorioAtual").invoke()!!
-    @Test fun anOpenTruckScreenResetsExactlyAtEachBoundaryAndTheOldTripIsStillAvailableInHistory() {
+    @Test fun personalTrucksRemainVisibleAcrossOldShiftBoundariesWithoutChangingStoredRecords() {
         val day=LocalDate.of(2026,11,12)
         for((shift,boundary,entryDate,entryTime) in listOf(
             listOf("A","15:20",day.toString(),"08:00"),listOf("B","23:20",day.toString(),"16:00"),listOf("C","07:00",day.toString(),"01:00"))) {
@@ -37,8 +37,8 @@ class TruckRolloverScreenTest {
             val record=TruckRecords.build(null,"TESTE-$shift",entryTime,"",LocalDate.parse(entryDate),null,"santo_inacio_$shift")
             val original=JSONArray().put(record).toString();a.getSharedPreferences("registros_v3",0).edit().putString("caminhoes",original).commit()
             call(a,"caminhoes");assertEquals(1,report(a).sections.last().rows.size)
-            clock(a,end);Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
-            assertTrue(report(a).sections.last().rows.isEmpty());assertEquals(listOf("0","0","0"),report(a).sections.first().rows.single())
+            clock(a,end);call(a,"caminhoes")
+            assertEquals(1,report(a).sections.last().rows.size);assertEquals(listOf("1","0","1"),report(a).sections.first().rows.single())
             assertEquals(original,a.getSharedPreferences("registros_v3",0).getString("caminhoes","[]"))
             ReflectionHelpers.setField(a,"diaCaminhoes","todos");call(a,"caminhoes");assertEquals(1,report(a).sections.last().rows.size)
         }
@@ -47,11 +47,11 @@ class TruckRolloverScreenTest {
         val a=activity("C");val day=LocalDate.of(2026,11,11);clock(a,day.atTime(23,50))
         ReflectionHelpers.setField(a,"diaCaminhoes","11/11/2026");call(a,"editarCaminhao",-1)
         val dialog=ShadowAlertDialog.getLatestAlertDialog();val fields=views(dialog.window!!.decorView).filterIsInstance<EditText>()
-        fields[0].setText("123");fields[1].setText("10:00");dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        fields[0].setText("123");fields[1].setText("25:00");dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertTrue(dialog.isShowing);assertNotNull(fields[1].error);assertEquals("[]",a.getSharedPreferences("registros_v3",0).getString("caminhoes","[]"))
         fields[1].setText("00:30");dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle()
         val record=JSONArray(a.getSharedPreferences("registros_v3",0).getString("caminhoes","[]")).getJSONObject(0)
-        assertEquals("12/11/2026",record.getString("dataEntrada"));assertEquals(1,report(a).sections.last().rows.size)
+        assertEquals("11/11/2026",record.getString("dataEntrada"));assertEquals(1,report(a).sections.last().rows.size)
     }
     @Test fun removingTheQuickAlertKeepsOldOccurrencesAndTheirUnknownTypeEditable() {
         val a=activity("C");call(a,"inicio")

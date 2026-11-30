@@ -98,7 +98,7 @@ class StockShareFilesTest {
         val rows=listOf(first,second,foreign);val before=rows.map {it.toString()}
         val report=StockSharing.pdfReport(store,rows,"26/11/2026 07:00","Responsável fictício")
         assertEquals(1,report.pictures.size);assertEquals("selected.png",report.pictures.single().file.name)
-        assertTrue(report.period.contains("Responsável fictício"));assertTrue(report.team.contains("Santo Inácio"))
+        assertTrue(report.period.contains("Responsável fictício"));assertTrue(PersonalExport.report(report).team.isBlank())
         val text=report.sections.flatMap {it.rows}.flatten().joinToString("\n")
         assertTrue(text.contains("Liberar carreador sul"));assertTrue(text.contains("A conferir"));assertEquals(before,rows.map {it.toString()})
         assertFalse(text.contains("another-team-photo"))

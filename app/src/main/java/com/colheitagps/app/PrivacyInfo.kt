@@ -16,7 +16,7 @@ internal object PrivacyInfo {
         Informações de equipamentos, pendências, ocorrências, estoque, chuva, caminhões e relatórios ficam no celular e são sincronizadas quando possível, conforme as permissões. O autor e os responsáveis pela equipe podem consultar ou corrigir dados dentro do seu acesso. Supervisores acompanham os turnos da própria frente; Diego Machado administra a nossa empresa.
 
         Mapas, fotos e localização
-        Importe somente mapas que você tem autorização para usar. Mapas pessoais e suas pinturas permanecem no aparelho do dono. As fotos dos registros ficam no celular de quem anexou; nesta Beta não são enviadas automaticamente ao armazenamento de fotos do Firebase. O GPS é usado enquanto o mapa está aberto ou quando você solicita a localização de uma ocorrência. Não há rastreamento contínuo em segundo plano.
+        Importe somente mapas que você tem autorização para usar. Mapas pessoais e suas pinturas permanecem no aparelho do dono. As fotos dos registros ficam no celular de quem anexou; neste aplicativo não são enviadas automaticamente ao armazenamento de fotos do Firebase. O GPS é usado enquanto o mapa está aberto ou quando você solicita a localização de uma ocorrência. Não há rastreamento contínuo em segundo plano.
 
         Assistente opcional
         A interpretação dos relatos é local e precisa de revisão antes de salvar. O microfone só é solicitado quando você toca em Falar. O serviço de reconhecimento de voz do seu Android pode usar internet e tratar o áudio conforme as próprias configurações. Você pode digitar em todas as ferramentas.

@@ -1,6 +1,7 @@
-# Novo DM AGRO Professional — Beta gratuita
+# DM AGRO — uso pessoal
 
-- Orientação mais recente de Diego em 29/11: uso pessoal da Beta; retirar seleção/troca de frente. A empresa impediu a distribuição. Não retomar publicações para todos. Diego desistiu da alteração de visibilidade e pediu manter o repositório aberto; não continuar solicitando essa configuração.
+- Em 30/11 Diego pediu retirar Beta do nome, remover frentes/turnos das telas e dos envios, eliminar marca/nome do aplicativo em mensagens/imagens/PDFs compartilhados, adicionar câmera, renovar o visual, melhorar pintura e reduzir a demora inicial do GPS offline. Identificadores internos de dados e assinatura permanecem para compatibilidade; não migrar nem apagar registros para esconder agrupamentos. A busca inicial por satélite deve ser antecipada em primeiro plano, com tempo limitado, sem fingir posição atual ou prometer sinal sem céu visível.
+- Orientação de Diego em 29/11: uso pessoal da Beta; retirar seleção/troca de frente. A empresa impediu a distribuição. Não retomar publicações para todos. Diego desistiu da alteração de visibilidade e pediu manter o repositório aberto; não continuar solicitando essa configuração.
 - Distribuição antiga aposentada: 33 releases (31 antigas e duas Professional) foram retiradas da publicação para rascunhos recuperáveis, e os quatro publicadores foram pausados. Preservar Firebase, arquivos locais, código histórico e o backup privado da assinatura. Aposentar o app antigo não autoriza apagar banco/autenticação compartilhados ou remover aplicativos dos celulares à distância.
 - Nesta etapa, entregar a atualização pessoal da Beta com o mesmo applicationId e certificado permanente. Não reativar feeds ou publicações públicas sem nova autorização. Preferir entrega privada do APK. O repositório aberto continua expondo código e histórico; não afirmar que ele está privado.
 
