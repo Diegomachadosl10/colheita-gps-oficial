@@ -1,5 +1,17 @@
 # Novo DM AGRO Professional
 
+## Orientação atual: uso pessoal
+
+Em 29/11/2026, depois da primeira entrega, Diego decidiu usar somente a nova Beta pessoalmente e retirar a escolha de frente. Cancelou a tentativa de tornar o repositório privado e pediu mantê-lo aberto. O app antigo de assinatura perdida foi aposentado para distribuição.
+
+As 31 releases antigas e as duas releases Professional foram convertidas em rascunhos recuperáveis; seus downloads e feeds publicados foram retirados. Os quatro publicadores automáticos estão pausados. Nenhum banco, usuário Firebase, arquivo instalado, código histórico ou backup de assinatura foi apagado. O código e os APKs já gravados no histórico Git continuam públicos enquanto o repositório estiver aberto; retirar releases não torna o repositório privado.
+
+A Beta 2 pessoal remove a escolha de frente na entrada, o botão de troca, Equipes, gestão de frentes e pedidos de cadastro na interface. Reutiliza os mesmos caminhos de dados da Beta: uma área já usada é mantida e a escolha interna fica salva por conta. Havendo várias áreas locais anteriores sem uma escolha salva, abre a mais recentemente modificada e conserva as demais, sem misturá-las nem apagá-las. A conta continua sujeita às permissões existentes; nenhuma senha ou aprovação é dispensada pela simplificação visual.
+
+A Beta pessoal `1.0.0-beta.2` (código 2) foi entregue separadamente no Drive com acesso somente do proprietário, sem reativar releases públicas. O arquivo remoto foi baixado novamente e conferido por tamanho, SHA-256 e certificado; usa a mesma assinatura permanente da Beta 1. Os registros da primeira publicação abaixo são históricos; não usar os links antigos como canal ativo.
+
+Validação da Beta 2: [Actions 46309699540](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46309699540), commit `dd753b585e463c34c3b870c5dede7dbb7ed5a57a`, 452 testes Android aprovados sem falhas, erros ou ignorados; quatro testes nativos Android aprovados; lint sem erros e 140 avisos. Os testes novos verificam manutenção dos mapas nos caminhos existentes, estabilidade da área por conta e respeito às permissões. Pacote/certificado da Beta 1 e da Beta 2 foram comparados e o código da versão aumentou de 1 para 2. A instalação física da atualização 1→2 ainda depende do aparelho do usuário; não foi apresentada como testada nesta execução.
+
 Autorização em 29/11/2026: novo aplicativo, nova assinatura permanente e início sem importar dados antigos. O código das funções já testadas serve de base; o aplicativo anterior e seus canais permanecem separados.
 
 ## Identidade e assinatura
