@@ -3,20 +3,20 @@ package com.colheitagps.app
 /** In-app transparency for the free single-company pilot; no claim of legal certification. */
 internal object PrivacyInfo {
     val text="""
-        DM AGRO • Beta gratuita
+        DM AGRO • Uso pessoal
         Desenvolvido por Diego Machado
 
         Finalidade
-        Organizar o trabalho da nossa equipe no campo. Esta fase de testes não tem anúncios, mensalidade nem cartão de crédito.
+        Organizar seus registros de campo para uso pessoal. Não há anúncios, mensalidade nem cartão de crédito.
 
         Cadastro e acesso
-        Nome, matrícula, frente, turno e perfil identificam o responsável pelos registros. A autenticação é feita pelo Firebase Authentication. A senha não é salva em texto no cadastro operacional. Novos usuários precisam da aprovação correspondente ao seu perfil.
+        Nome, matrícula e perfil identificam o responsável pelos registros. A autenticação é feita pelo Firebase Authentication. A senha não é salva em texto no cadastro operacional. Esta versão não oferece cadastro de outros usuários. Agrupamentos internos anteriores são preservados para manter a compatibilidade dos dados, sem seleção de frente ou turno.
 
         Registros da equipe
         Informações de equipamentos, pendências, ocorrências, estoque, chuva, caminhões e relatórios ficam no celular e são sincronizadas quando possível, conforme as permissões. O autor e os responsáveis pela equipe podem consultar ou corrigir dados dentro do seu acesso. Supervisores acompanham os turnos da própria frente; Diego Machado administra a nossa empresa.
 
         Mapas, fotos e localização
-        Importe somente mapas que você tem autorização para usar. Mapas pessoais e suas pinturas permanecem no aparelho do dono. As fotos dos registros ficam no celular de quem anexou; neste aplicativo não são enviadas automaticamente ao armazenamento de fotos do Firebase. O GPS é usado enquanto o mapa está aberto ou quando você solicita a localização de uma ocorrência. Não há rastreamento contínuo em segundo plano.
+        Importe somente mapas que você tem autorização para usar. Mapas pessoais e suas pinturas permanecem no aparelho do dono. As fotos dos registros ficam no celular de quem anexou; neste aplicativo não são enviadas automaticamente ao armazenamento de fotos do Firebase. Com a permissão de localização precisa já concedida, o aplicativo antecipa a busca por satélites por até dois minutos enquanto está em primeiro plano. O GPS permanece ativo com o mapa aberto e também pode ser solicitado ao registrar uma ocorrência. A busca é interrompida quando você sai do aplicativo; não há rastreamento contínuo em segundo plano.
 
         Assistente opcional
         A interpretação dos relatos é local e precisa de revisão antes de salvar. O microfone só é solicitado quando você toca em Falar. O serviço de reconhecimento de voz do seu Android pode usar internet e tratar o áudio conforme as próprias configurações. Você pode digitar em todas as ferramentas.
@@ -30,6 +30,6 @@ internal object PrivacyInfo {
         Pedidos e contato
         Para consultar, corrigir, restringir ou solicitar a exclusão dos seus dados, procure seu supervisor ou use Enviar sugestão ou comunicar erro, em Configurações, para encaminhar o pedido a Diego Machado. Não inclua senha. O pedido será analisado considerando os registros compartilhados da equipe e eventuais obrigações de retenção. O aplicativo não promete apagar automaticamente todo o histórico ao arquivar um item.
 
-        Versão deste aviso: 29/11/2026.
+        Versão deste aviso: 30/11/2026.
     """.trimIndent()
 }
