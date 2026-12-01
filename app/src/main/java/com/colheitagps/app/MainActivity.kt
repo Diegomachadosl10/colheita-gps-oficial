@@ -4231,6 +4231,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Descartar") {_,_->v.cancelarFerramenta();atualizarControlesMapa?.invoke()}.show()
             else {v.cancelarFerramenta();atualizarControlesMapa?.invoke()}
         })
+        if(v.modo in 7..9) actions.add("Refazer ponto" to {v.refazer()})
         actions.addAll(listOf(
             "Medir área" to {ferramenta(8)},"Medir distância" to {ferramenta(9)},
             "Pincel livre" to {ferramenta(1)},"Borracha" to {ferramenta(2)},

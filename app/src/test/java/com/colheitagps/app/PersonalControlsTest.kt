@@ -120,6 +120,11 @@ class PersonalControlsTest {
             File(folder).mkdirs();val preview=Bitmap.createBitmap(786,1640,Bitmap.Config.ARGB_8888);root.draw(Canvas(preview))
             File(folder,"mapa-barra-unica.png").outputStream().use {preview.compress(Bitmap.CompressFormat.PNG,100,it)};preview.recycle()
         }
+        bar.getChildAt(1).performClick();assertEquals(0,map.quantidadePontos())
+        bar.getChildAt(3).performClick();val redoMenu=latest();val redoItems=redoMenu.listView.adapter
+        val redoIndex=(0 until redoItems.count).single {redoItems.getItem(it)=="Refazer ponto"}
+        redoMenu.listView.performItemClick(redoItems.getView(redoIndex,null,redoMenu.listView),redoIndex,redoItems.getItemId(redoIndex));shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1,map.quantidadePontos())
         bar.getChildAt(3).performClick();val menu=latest();val items=menu.listView.adapter
         val index=(0 until items.count).single {items.getItem(it)=="Cancelar contorno"}
         menu.listView.performItemClick(items.getView(index,null,menu.listView),index,items.getItemId(index));shadowOf(Looper.getMainLooper()).idle()
