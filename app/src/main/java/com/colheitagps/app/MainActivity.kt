@@ -2419,7 +2419,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Cancelar",null).setPositiveButton("Excluir pendências") {_,_->
                         if(chaveSessao()!=session||!exigirGestor()) return@setPositiveButton
                         synchronized(teamStore!!.lock) {
-                            val all=maintenanceCatalog()
+                            val all=todosRegistros("pendencias")
                             guardarCatalogoManutencao(MaintenanceRecords.archiveIssues(all,number,ids,teamAccess!!.uid,
                                 teamAccess!!.profile["nome"]?.toString().orEmpty(),archiveDate()))
                         }
