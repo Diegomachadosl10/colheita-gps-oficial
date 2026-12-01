@@ -14,6 +14,18 @@ Validação da Beta 2: [Actions 46309699540](https://github.com/Diegomachadosl10
 
 Autorização em 29/11/2026: novo aplicativo, nova assinatura permanente e início sem importar dados antigos. O código das funções já testadas serve de base; o aplicativo anterior e seus canais permanecem separados.
 
+## Correções pessoais 1.0.1 — 01/12/2026
+
+- Fotos: o visualizador oferece Excluir com confirmação. A foto sai da galeria e fica na Lixeira de fotos, com opção Restaurar. O arquivo original é conservado para não quebrar anexos de pendências, estoques, relatórios ou rascunhos; a lixeira é local e não altera registros sincronizados. Cancelar a confirmação mantém a foto na galeria.
+- Início: retirados os textos Uso pessoal do cabeçalho, da saudação e da abertura. Isso altera somente a apresentação; a distribuição continua pessoal e privada.
+- Equipamentos: Excluir só pendências permite selecionar itens, selecionar todas e confirmar a exclusão. O equipamento continua cadastrado. Somente os IDs selecionados do equipamento informado são arquivados; peças, outros equipamentos e itens já excluídos ficam intactos. Informações e anexos continuam no histórico; a função exige supervisor/administrador.
+- Pintura: uma única barra discreta no rodapé substitui as duas faixas e o botão flutuante. No modo normal oferece Pintar, Desfazer, Refazer e Mais; ao marcar contornos oferece + Ponto, Voltar, Concluir e Mais. Cancelar contorno fica em Mais e pede confirmação quando há pontos. Cor, transparência, medidas, compartilhamento e GPS continuam disponíveis.
+- Versão 1.0.1, código 4; pacote, assinatura, dados existentes e permissões preservados. Nenhuma regra Firebase ou publicação pública é alterada por estas correções.
+
+Validação do código `d607a178554deaee8680dc4623ba8e1a7aca031d`: [auditoria 46631660599](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46631660599) aprovada, com 486 testes automatizados e cinco testes nativos Android API 35, todos sem falhas, erros ou ignorados. Lint com zero erros e 144 avisos. Os novos testes cobrem cancelar/excluir/restaurar foto mantendo o anexo, seleção e confirmação de pendências, bloqueio do operador, proteção de equipamento/peças/outros itens e barra única com desfazer/refazer de ponto e cancelamento de contorno. As prévias do início sem os rótulos e do mapa com barra única foram conferidas usando dados fictícios. Regras e serviços também passaram em ambiente de teste, sem alteração do Firebase real.
+
+O [candidato 46631788448](https://github.com/Diegomachadosl10/colheita-gps-oficial/actions/runs/46631788448) terminou aprovado. O APK 1.0.1 foi assinado localmente com a chave permanente; pacote, nome DM AGRO, código 4, ausência de modo debug e certificado foram conferidos e comparados com a versão de código 3. O arquivo foi entregue no Drive com permissão exclusiva de proprietário, baixado novamente e verificado por tamanho, hash e certificado. SHA-256: `6a236bee560e146540a5fa2450ac87f560dc2122421e4758d07cfc9f19fc88bb`; tamanho: 10.382.492 bytes. A instalação física 3→4 no celular do titular não foi realizada nesta execução. Nenhum APK novo, link privado ou material de assinatura foi adicionado ao Git; os publicadores continuam pausados.
+
 ## Atualização pessoal 1.0.0 — 30/11/2026
 
 O nome instalado passa a **DM AGRO**, versão `1.0.0`, código 3. Mantém pacote, certificado permanente, preferências e caminhos da Beta pessoal; não requer desinstalação. As frentes e os turnos deixam de aparecer nas ferramentas e nos compartilhamentos. Os identificadores internos permanecem para não romper dados locais ou sincronização; isso não é uma migração nem uma exclusão de registros.
