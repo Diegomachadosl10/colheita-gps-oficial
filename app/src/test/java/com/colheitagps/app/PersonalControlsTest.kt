@@ -108,13 +108,17 @@ class PersonalControlsTest {
         val root=a.window.decorView
         root.measure(View.MeasureSpec.makeMeasureSpec(786,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1640,View.MeasureSpec.EXACTLY));root.layout(0,0,786,1640)
         shadowOf(Looper.getMainLooper()).idle()
+        val map=ReflectionHelpers.getField<MapaView>(a,"mapa")
+        // This fixture bypasses Activity.onCreate/window attachment and its posted initial fit.
+        assertTrue(map.width>0&&map.height>0)
+        ReflectionHelpers.getField<MapViewport>(map,"viewport").fit(bitmap.width,bitmap.height,map.width,map.height)
         val bar=views(root).single {it.tag=="barraMapa"} as ViewGroup
         assertEquals(4,bar.childCount)
         assertEquals(1,views(root).count {it.contentDescription=="Mais ferramentas do mapa"})
         (bar.getChildAt(0) as TextView).performClick();shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf("+ Ponto","Voltar","Concluir","⋯"),(0 until bar.childCount).map {(bar.getChildAt(it) as TextView).text.toString()})
         bar.getChildAt(0).performClick()
-        val map=ReflectionHelpers.getField<MapaView>(a,"mapa");assertEquals(1,map.quantidadePontos())
+        assertEquals(1,map.quantidadePontos())
         root.measure(View.MeasureSpec.makeMeasureSpec(786,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1640,View.MeasureSpec.EXACTLY));root.layout(0,0,786,1640)
         System.getenv("DM_AGRO_THEME_PREVIEW_DIR")?.let {folder->
             File(folder).mkdirs();val preview=Bitmap.createBitmap(786,1640,Bitmap.Config.ARGB_8888);root.draw(Canvas(preview))
