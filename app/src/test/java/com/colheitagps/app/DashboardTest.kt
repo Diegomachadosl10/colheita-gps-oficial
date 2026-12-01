@@ -42,7 +42,7 @@ class DashboardTest {
     @Test fun personalOwnerSeesRecordsDirectlyWithoutFrontOrUserManagement() {
         val labels=texts(home("administrador").window.decorView)
         for(title in listOf("Trocar","Equipes","Gerenciar usuários","Gerenciar frentes")) assertFalse(title,labels.contains(title))
-        assertTrue(labels.contains("Uso pessoal"));assertTrue(labels.contains("Relatórios"));assertTrue(labels.contains("Indicadores"))
+        assertFalse(labels.any {it.equals("Uso pessoal",true)});assertTrue(labels.contains("Relatórios"));assertTrue(labels.contains("Indicadores"))
         assertEquals("Administrador",DashboardUi.name(TeamAccess(TeamPolicy.PRIMARY_ADMIN_UID,emptyMap())))
         assertEquals("Diego",DashboardUi.name(TeamAccess(TeamPolicy.PRIMARY_ADMIN_UID,emptyMap()),"Diego"))
     }

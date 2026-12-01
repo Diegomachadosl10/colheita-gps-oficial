@@ -546,21 +546,43 @@ class MainActivity : Activity() {
             if(pending.target==310) {galeriaFotos();verFotoPessoal(file)}
         } catch(_:Exception) {Toast.makeText(this,"A foto original ficou guardada. Não foi possível anexá-la agora.",Toast.LENGTH_LONG).show()}
     }
-    private fun galeriaFotos() {
-        val column=pagina("Fotos");themeScreen={galeriaFotos()};relatorioAtual=null
-        column.addView(botao("Tirar foto agora",true) {tirarFoto(310)})
-        val photos=File(filesDir,"fotos").listFiles().orEmpty().filter {it.isFile&&it.extension.lowercase() in setOf("jpg","jpeg","png")}.sortedByDescending {it.lastModified()}
-        if(photos.isEmpty()) column.addView(texto("Suas fotos tiradas aqui ficam neste celular. Você escolhe quando e para quem enviar.",15f))
-        for(file in photos) column.addView(cartao(java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("pt","BR")).format(java.util.Date(file.lastModified())),"Toque para ver ou enviar") {verFotoPessoal(file)})
+    private fun galeriaFotos()=galeriaFotos(false)
+    private fun galeriaFotos(lixeira:Boolean) {
+        val column=pagina(if(lixeira) "Fotos excluídas" else "Fotos",parent={if(lixeira) galeriaFotos() else inicio()})
+        themeScreen={galeriaFotos(lixeira)};refreshList={galeriaFotos(lixeira)};relatorioAtual=null
+        val library=PhotoLibrary(filesDir,teamStore!!.prefs("galeria_fotos"))
+        if(!lixeira) column.addView(botao("Tirar foto agora",true) {tirarFoto(310)})
+        val photos=library.photos(lixeira)
+        if(photos.isEmpty()) column.addView(texto(if(lixeira) "A lixeira está vazia." else "Suas fotos tiradas aqui ficam neste celular. Você escolhe quando e para quem enviar.",15f))
+        for(file in photos) column.addView(cartao(java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("pt","BR")).format(java.util.Date(file.lastModified())),
+            if(lixeira) "Toque para ver ou restaurar" else "Toque para ver, enviar ou excluir") {verFotoPessoal(file)})
+        if(!lixeira&&library.photos(true).isNotEmpty()) column.addView(botao("Lixeira de fotos") {galeriaFotos(true)})
     }
     private fun verFotoPessoal(file:File) {
-        val image=ImageView(this).apply {setImageBitmap(StockShareFiles.decode(file,1200));adjustViewBounds=true}
-        AlertDialog.Builder(this).setTitle("Foto").setView(ScrollView(this).apply {addView(image)}).setNegativeButton("Fechar",null)
-            .setPositiveButton("Enviar") {_,_->
-                val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.files",file)
-                val intent=Intent(Intent.ACTION_SEND).apply {type="image/jpeg";putExtra(Intent.EXTRA_STREAM,uri);clipData=ClipData.newUri(contentResolver,"Foto",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-                SharePreview.review(this,intent,{acessoConfirmado}) {startActivity(Intent.createChooser(intent,"Enviar foto"))}
-            }.show()
+        val session=chaveSessao()
+        val library=PhotoLibrary(filesDir,teamStore!!.prefs("galeria_fotos"))
+        val excluded=try {library.trashed(file)} catch(_:Exception) {return}
+        val bitmap=StockShareFiles.decode(file,1200)
+        val image=ImageView(this).apply {setImageBitmap(bitmap);adjustViewBounds=true}
+        val builder=AlertDialog.Builder(this).setTitle(if(excluded) "Foto excluída" else "Foto").setView(ScrollView(this).apply {addView(image)}).setNegativeButton("Fechar",null)
+        if(!excluded) builder.setPositiveButton("Enviar") {_,_->
+            if(chaveSessao()!=session||!acessoConfirmado) return@setPositiveButton
+            val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.files",file)
+            val intent=Intent(Intent.ACTION_SEND).apply {type="image/jpeg";putExtra(Intent.EXTRA_STREAM,uri);clipData=ClipData.newUri(contentResolver,"Foto",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+            SharePreview.review(this,intent,{acessoConfirmado&&chaveSessao()==session}) {startActivity(Intent.createChooser(intent,"Enviar foto"))}
+        }
+        builder.setNeutralButton(if(excluded) "Restaurar" else "Excluir") {_,_->
+            if(chaveSessao()!=session||!acessoConfirmado) return@setNeutralButton
+            if(excluded) {
+                try {library.setTrashed(file,false);galeriaFotos(true)} catch(_:Exception) {Toast.makeText(this,"Não foi possível restaurar a foto.",Toast.LENGTH_LONG).show()}
+            } else AlertDialog.Builder(this).setTitle("Excluir esta foto?")
+                .setMessage("Ela sairá da galeria e poderá ser restaurada na lixeira. Fotos já anexadas a pendências, estoques e outros registros serão mantidas.")
+                .setNegativeButton("Cancelar",null).setPositiveButton("Excluir") {_,_->
+                    if(chaveSessao()!=session||!acessoConfirmado) return@setPositiveButton
+                    try {library.setTrashed(file,true);galeriaFotos()} catch(_:Exception) {Toast.makeText(this,"Não foi possível excluir a foto.",Toast.LENGTH_LONG).show()}
+                }.show()
+        }
+        val dialog=builder.create();dialog.setOnDismissListener {image.setImageDrawable(null);bitmap?.recycle()};dialog.show()
     }
 
     private fun tratarResultadoFoto(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -1182,7 +1204,7 @@ class MainActivity : Activity() {
 
         val teamPanel=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(8),0,dp(8))}
         val teamInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        teamInfo.addView(ui.text(if(BetaWorkspace.personalUse) "Uso pessoal" else TeamPolicy.label(store.team), 16f, bold = true))
+        if(!BetaWorkspace.personalUse) teamInfo.addView(ui.text(TeamPolicy.label(store.team), 16f, bold = true))
         syncLabel = ui.text("● ${DashboardUi.status(syncMessage)}", 13f, ui.mint).also {
             it.setPadding(0, dp(7), 0, 0); it.setOnClickListener { syncDetails() }; teamInfo.addView(it)
         }
@@ -2352,21 +2374,59 @@ class MainActivity : Activity() {
     }
 
     private fun opcoesEquipamento(equipamento: String, historico: Boolean = false) {
-        val number = MaintenanceRecords.number(equipamento)
-        val opcoes = mutableListOf(if (historico) "Ver histórico do equipamento" else "Abrir pendências", "Histórico de pendências")
-        if (podeGerenciar() && !historico) { opcoes.add("Corrigir número do equipamento"); opcoes.add("Excluir equipamento e suas pendências") }
-        if(podeGerenciar()&&historico) opcoes.add("Restaurar equipamento")
-        if(podeGerenciar()&&!historico) {opcoes.add("Manutenção preventiva / horímetro");opcoes.add("Histórico de correções do equipamento")}
-        AlertDialog.Builder(this).setTitle("Equipamento $number").setItems(opcoes.toTypedArray()) { _, escolha ->
-            when (escolha) {
-                0 -> pendenciasEquipamento(number, historico)
-                1 -> pendenciasEquipamento(number, true)
-                2 -> if(historico) restaurarEquipamento(number) else corrigirEquipamento(number)
-                3 -> excluirEquipamento(number)
-                4 -> programarPreventiva(number)
-                5 -> historicoCorrecoes("pendencias",MaintenanceRecords.equipmentId(number))
+        val number=MaintenanceRecords.number(equipamento)
+        val actions=mutableListOf<Pair<String,()->Unit>>(
+            (if(historico) "Ver histórico do equipamento" else "Abrir pendências") to {pendenciasEquipamento(number,historico)},
+            "Histórico de pendências" to {pendenciasEquipamento(number,true)})
+        if(podeGerenciar()) {
+            if(historico) actions.add("Restaurar equipamento" to {restaurarEquipamento(number)})
+            else actions.addAll(listOf(
+                "Excluir só pendências" to {excluirPendenciasEquipamento(number)},
+                "Corrigir número do equipamento" to {corrigirEquipamento(number)},
+                "Excluir equipamento e suas pendências" to {excluirEquipamento(number)},
+                "Manutenção preventiva / horímetro" to {programarPreventiva(number)},
+                "Histórico de correções do equipamento" to {historicoCorrecoes("pendencias",MaintenanceRecords.equipmentId(number))}))
+        }
+        AlertDialog.Builder(this).setTitle("Equipamento $number").setItems(actions.map {it.first}.toTypedArray()) {_,i->actions[i].second()}.show()
+    }
+
+    private fun excluirPendenciasEquipamento(equipamento:String) {
+        if(!exigirGestor()) return
+        pausarSincronizacao()
+        val number=MaintenanceRecords.number(equipamento);val session=chaveSessao()
+        val rows=FieldReports.rows(maintenanceCatalog()).filter {
+            MaintenanceShareData.issue(it)&&!RecordArchive.archived(it)&&MaintenanceRecords.number(it.optString("equipamento"))==number
+        }
+        if(rows.isEmpty()) {AlertDialog.Builder(this).setTitle("Equipamento $number").setMessage("Não há pendências para excluir. O equipamento continua cadastrado.").setPositiveButton("Entendi",null).show();return}
+        val selected=BooleanArray(rows.size)
+        val options=rows.map {it.optString("descricao").ifBlank {"Sem descrição"}+" • "+MaintenanceShareData.status(it)}.toTypedArray()
+        val dialog=AlertDialog.Builder(this).setTitle("Excluir só pendências • $number")
+            .setMultiChoiceItems(options,selected) {_,i,checked->selected[i]=checked}
+            .setNeutralButton("Selecionar todas",null).setNegativeButton("Cancelar",null).setPositiveButton("Continuar",null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val checked=!selected.all {it}
+                for(i in selected.indices) {selected[i]=checked;dialog.listView.setItemChecked(i,checked)}
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).text=if(checked) "Desmarcar todas" else "Selecionar todas"
             }
-        }.show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val ids=rows.indices.filter {selected[it]}.map {rows[it].optString("id")}.toSet()
+                if(ids.isEmpty()) {Toast.makeText(this,"Selecione ao menos uma pendência.",Toast.LENGTH_SHORT).show();return@setOnClickListener}
+                if(chaveSessao()!=session||!exigirGestor()) {dialog.dismiss();return@setOnClickListener}
+                dialog.dismiss()
+                AlertDialog.Builder(this).setTitle("Excluir ${ids.size} pendência(s)?")
+                    .setMessage("Somente as pendências selecionadas do equipamento $number sairão da lista ativa. O equipamento continuará cadastrado. Informações e fotos permanecerão no histórico.")
+                    .setNegativeButton("Cancelar",null).setPositiveButton("Excluir pendências") {_,_->
+                        if(chaveSessao()!=session||!exigirGestor()) return@setPositiveButton
+                        synchronized(teamStore!!.lock) {
+                            val all=maintenanceCatalog()
+                            guardarCatalogoManutencao(MaintenanceRecords.archiveIssues(all,number,ids,teamAccess!!.uid,
+                                teamAccess!!.profile["nome"]?.toString().orEmpty(),archiveDate()))
+                        }
+                        pendenciasEquipamento(number)
+                    }.show()
+            }
+        };dialog.show()
     }
 
     private fun corrigirEquipamento(number: String) {
@@ -2580,7 +2640,7 @@ class MainActivity : Activity() {
         coluna.addView(botao(if (concluidas) "Voltar às pendências abertas" else "✓ Histórico deste equipamento") {
             pendenciasEquipamento(number, !concluidas)
         })
-        if (!concluidas && !archivedEquipment && podeGerenciar()) coluna.addView(botao("Excluir equipamento e suas pendências") { excluirEquipamento(number) })
+        if (!concluidas && !archivedEquipment && podeGerenciar()) coluna.addView(botao("Excluir só pendências") { excluirPendenciasEquipamento(number) })
     }
     private fun historicoPendencias() {
         val coluna = pagina("Histórico de pendências", parent = { pendencias() })
@@ -4121,55 +4181,40 @@ class MainActivity : Activity() {
         })
         atualizarArea()
 
-        val atalhos=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;setPadding(dp(8),dp(5),dp(8),dp(5));setBackgroundColor(palette.surface)}
-        for((label,action) in listOf<Pair<String,()->Unit>>(
-            "Mover" to {if(visual.pinturaEmAndamento()) AlertDialog.Builder(this).setTitle("Descartar o contorno em edição?").setMessage("As pinturas já salvas serão mantidas.").setNegativeButton("Continuar editando",null).setPositiveButton("Descartar") {_,_->visual.cancelarFerramenta();atualizarControlesMapa?.invoke()}.show() else {visual.cancelarFerramenta();atualizarControlesMapa?.invoke()}},
-            "Pintar" to {ferramenta(7)},"Desfazer" to {visual.desfazer()},"Refazer" to {visual.refazer()}
-        )) atalhos.addView(botao(label,acao=action).apply {textSize=12f},LinearLayout.LayoutParams(0,dp(54),1f).apply {marginStart=dp(2);marginEnd=dp(2)})
-        base.addView(atalhos,FrameLayout.LayoutParams(-1,dp(66),Gravity.BOTTOM))
-        val controles = LinearLayout(this).apply {
-            tag = "controlesPintura"
-            gravity = Gravity.CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-            setBackgroundColor(0xE8182B21.toInt())
-            visibility = View.GONE
+        val bar=LinearLayout(this).apply {
+            tag="barraMapa";orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(4),dp(4),dp(4),dp(4));elevation=dp(5).toFloat()
+            background=GradientDrawable().apply {setColor(palette.surface);cornerRadius=dp(16).toFloat();setStroke(dp(1),palette.border)}
         }
-        fun controle(nome: String, acao: () -> Unit) {
-            controles.addView(botao(nome, acao=acao).apply {textSize=12f;setPadding(dp(4),dp(4),dp(4),dp(4))}, LinearLayout.LayoutParams(0, dp(56), 1f).apply {
-                marginStart = dp(3); marginEnd = dp(3)
-            })
+        fun control(label:String,description:String,action:()->Unit)=TextView(this).apply {
+            text=label;textSize=13f;gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD);setTextColor(palette.accent)
+            contentDescription=description;isFocusable=true;minimumHeight=dp(48)
+            setBackgroundResource(android.R.drawable.list_selector_background);setOnClickListener {action()}
+            bar.addView(this,LinearLayout.LayoutParams(0,dp(48),1f))
         }
-        controle("+ Ponto") { visual.adicionarPontoCentral() }
-        controle("Voltar") { visual.desfazer() }
-        controle("Fechar") {
-            if (visual.modo == 7) {
-                if (visual.fecharArea()) escolherCor()
-            } else visual.concluirMedida()
+        val first=control("Pintar","Pintar contorno") {if(visual.modo in 7..9) visual.adicionarPontoCentral() else ferramenta(7)}
+        val back=control("Desfazer","Desfazer última alteração") {visual.desfazer()}
+        val done=control("Refazer","Refazer última alteração") {
+            when(visual.modo) {
+                7->if(visual.fecharArea()) escolherCor()
+                8,9->visual.concluirMedida()
+                else->visual.refazer()
+            }
         }
-        controle("Sair") { visual.cancelarFerramenta() }
-        base.addView(controles, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            bottomMargin = dp(76)
-        })
-        atualizarControlesMapa = {
-            controles.visibility = if (visual.modo in 7..9) View.VISIBLE else View.GONE
+        control("⋯","Mais ferramentas do mapa") {menu()}.textSize=25f
+        atualizarControlesMapa={
+            val drawing=visual.modo in 7..9
+            first.text=if(drawing) "+ Ponto" else "Pintar"
+            first.contentDescription=if(drawing) "Adicionar ponto no centro do mapa" else "Pintar contorno"
+            back.text=if(drawing) "Voltar" else "Desfazer"
+            done.text=if(drawing) "Concluir" else "Refazer"
+            done.contentDescription=if(drawing) "Concluir contorno ou medição" else "Refazer última alteração"
             if(visual.modo==7) resumoArea.contentDescription="Contorno em edição, ${visual.quantidadePontos()} pontos"
         }
         visual.aoAtualizarFerramenta={atualizarControlesMapa?.invoke()}
         atualizarControlesMapa?.invoke()
-        base.addView(
-            cab,
-            FrameLayout.LayoutParams(-1, -2, Gravity.TOP)
-        )
-
-        base.addView(
-            redondo("⋯") { menu() },
-            FrameLayout.LayoutParams(
-                dp(62), dp(62), Gravity.BOTTOM or Gravity.END
-            ).apply {
-                bottomMargin = dp(146)
-                rightMargin = dp(22)
-            }
-        )
+        base.addView(bar,FrameLayout.LayoutParams(-1,dp(56),Gravity.BOTTOM).apply {setMargins(dp(12),0,dp(12),dp(12))})
+        base.addView(cab,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
 
         setContentView(base)
         base.requestApplyInsets()
@@ -4179,7 +4224,14 @@ class MainActivity : Activity() {
 
     private fun menu() {
         val v=mapa?:return
-        val actions=listOf<Pair<String,()->Unit>>(
+        val actions=mutableListOf<Pair<String,()->Unit>>()
+        if(v.modo!=0) actions.add((if(v.modo==7) "Cancelar contorno" else "Mover mapa") to {
+            if(v.pinturaEmAndamento()) AlertDialog.Builder(this).setTitle("Descartar o contorno em edição?")
+                .setMessage("As pinturas já salvas serão mantidas.").setNegativeButton("Continuar editando",null)
+                .setPositiveButton("Descartar") {_,_->v.cancelarFerramenta();atualizarControlesMapa?.invoke()}.show()
+            else {v.cancelarFerramenta();atualizarControlesMapa?.invoke()}
+        })
+        actions.addAll(listOf(
             "Medir área" to {ferramenta(8)},"Medir distância" to {ferramenta(9)},
             "Pincel livre" to {ferramenta(1)},"Borracha" to {ferramenta(2)},
             "Cor da pintura" to {escolherCor()},"Sinal GPS" to {estadoGps()},
@@ -4188,7 +4240,7 @@ class MainActivity : Activity() {
             "Repor orientação original" to {v.reporOrientacao()},
             "Excluir última pintura" to {AlertDialog.Builder(this).setTitle("Excluir a última pintura?").setMessage("Você poderá usar Desfazer enquanto este mapa estiver aberto.").setNegativeButton("Cancelar",null).setPositiveButton("Excluir") {_,_->v.excluirUltimaPintura()}.show()},
             "Ajuda" to {AlertDialog.Builder(this).setTitle("Como usar o mapa").setMessage(ScreenHelp.text("Mapas")).setPositiveButton("Entendi",null).show()}
-        )
+        ))
         AlertDialog.Builder(this).setTitle("Outras ferramentas").setItems(actions.map {it.first}.toTypedArray()) {_,i->actions[i].second()}.show()
     }
 

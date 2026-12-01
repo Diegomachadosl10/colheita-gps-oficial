@@ -82,7 +82,6 @@ internal class DashboardUi(private val activity: Activity) {
             orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0)
             addView(text("DM AGRO",26f,Color.WHITE,true))
             addView(text(BetaWorkspace.SUBTITLE,11f,0xFFD1E8D3.toInt()).apply { maxLines = 2 })
-            addView(text("USO PESSOAL",10f,0xFFF1C16B.toInt(),true))
         }, LinearLayout.LayoutParams(0,-2,1f))
     }
     data class Tile(val title: String, val icon: FieldIcon, val action: () -> Unit, val badge: Int = 0)
