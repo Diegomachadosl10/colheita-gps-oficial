@@ -4183,7 +4183,7 @@ class MainActivity : Activity() {
 
         val bar=LinearLayout(this).apply {
             tag="barraMapa";orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
-            setPadding(dp(4),dp(4),dp(4),dp(4));elevation=dp(5).toFloat()
+            setPadding(dp(4),dp(4),dp(4),dp(4))
             background=GradientDrawable().apply {setColor(palette.surface);cornerRadius=dp(16).toFloat();setStroke(dp(1),palette.border)}
         }
         fun control(label:String,description:String,action:()->Unit)=TextView(this).apply {

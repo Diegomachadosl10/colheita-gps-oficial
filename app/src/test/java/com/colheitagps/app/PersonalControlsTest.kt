@@ -120,10 +120,14 @@ class PersonalControlsTest {
         bar.getChildAt(0).performClick()
         assertEquals(1,map.quantidadePontos())
         root.measure(View.MeasureSpec.makeMeasureSpec(786,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1640,View.MeasureSpec.EXACTLY));root.layout(0,0,786,1640)
+        val preview=Bitmap.createBitmap(786,1640,Bitmap.Config.ARGB_8888);root.draw(Canvas(preview))
+        var parent:View=bar;var left=0;var top=0
+        while(parent!==root) {left+=parent.left;top+=parent.top;parent=parent.parent as View}
+        assertTrue(top>=0&&top+bar.height<=root.height)
+        assertEquals("The single toolbar must remain visible over the map",Color.WHITE,preview.getPixel(left+bar.width/2,top+bar.height-12))
         System.getenv("DM_AGRO_THEME_PREVIEW_DIR")?.let {folder->
-            File(folder).mkdirs();val preview=Bitmap.createBitmap(786,1640,Bitmap.Config.ARGB_8888);root.draw(Canvas(preview))
-            File(folder,"mapa-barra-unica.png").outputStream().use {preview.compress(Bitmap.CompressFormat.PNG,100,it)};preview.recycle()
-        }
+            File(folder).mkdirs();File(folder,"mapa-barra-unica.png").outputStream().use {preview.compress(Bitmap.CompressFormat.PNG,100,it)}
+        };preview.recycle()
         bar.getChildAt(1).performClick();assertEquals(0,map.quantidadePontos())
         bar.getChildAt(3).performClick();val redoMenu=latest();val redoItems=redoMenu.listView.adapter
         val redoIndex=(0 until redoItems.count).single {redoItems.getItem(it)=="Refazer ponto"}
