@@ -65,7 +65,11 @@ class PersonalControlsTest {
         store.prefs("registros_v3").edit().putString("pendencias",all.toString()).commit()
         fun select() {
             ReflectionHelpers.callInstanceMethod<Unit>(a,"excluirPendenciasEquipamento",ReflectionHelpers.ClassParameter.from(String::class.java,"21569"))
-            click(latest(),AlertDialog.BUTTON_NEUTRAL);click(latest(),AlertDialog.BUTTON_POSITIVE)
+            shadowOf(Looper.getMainLooper()).idle()
+            click(latest(),AlertDialog.BUTTON_NEUTRAL)
+            assertEquals("Desmarcar todas",latest().getButton(AlertDialog.BUTTON_NEUTRAL).text.toString())
+            click(latest(),AlertDialog.BUTTON_POSITIVE)
+            assertEquals("Excluir pendências",latest().getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
         }
         select();assertFalse(FieldReports.rows(JSONArray(store.prefs("registros_v3").getString("pendencias","[]"))).any(RecordArchive::archived))
         click(latest(),AlertDialog.BUTTON_NEGATIVE)
@@ -102,6 +106,8 @@ class PersonalControlsTest {
         ReflectionHelpers.callInstanceMethod<Unit>(a,"mostrarMapa",ReflectionHelpers.ClassParameter.from(Bitmap::class.java,bitmap),
             ReflectionHelpers.ClassParameter.from(String::class.java,"single-bar"),ReflectionHelpers.ClassParameter.from(GeoPdf::class.java,null))
         val root=a.window.decorView
+        root.measure(View.MeasureSpec.makeMeasureSpec(786,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1640,View.MeasureSpec.EXACTLY));root.layout(0,0,786,1640)
+        shadowOf(Looper.getMainLooper()).idle()
         val bar=views(root).single {it.tag=="barraMapa"} as ViewGroup
         assertEquals(4,bar.childCount)
         assertEquals(1,views(root).count {it.contentDescription=="Mais ferramentas do mapa"})
