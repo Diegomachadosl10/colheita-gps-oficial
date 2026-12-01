@@ -10,11 +10,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.colheitagps.app"
+        applicationId = "com.dmagro.operacional"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41 // Stable GPS correction 2.2.8 uses 40; never distribute a lower code.
-        versionName = "2.3.0"
+        versionCode = 4
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -34,6 +34,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+tasks.withType<Test>().configureEach {
+    // Use Maven Central's canonical endpoint for Robolectric's Android SDK jars.
+    // repo1 returned HTTP 429 before tests could execute in the hosted runner.
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 
 dependencies {

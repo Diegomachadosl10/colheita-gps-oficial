@@ -1,7 +1,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <files-path name="arquivos_equipes" path="equipes/" />
     <cache-path name="atualizacoes" path="atualizacoes/" />
-    <cache-path name="compartilhamento_equipes" path="equipes/" />
-    <files-path name="arquivos_beta" path="beta/equipes/" />
-    <cache-path name="compartilhamento_beta" path="beta/equipes/" />
+    <files-path name="arquivos_professional" path="professional/equipes/" />
+    <cache-path name="compartilhamento_professional" path="professional/equipes/" />
 </paths>

@@ -57,7 +57,7 @@ class StockShareFilesTest {
         assertEquals(Intent.ACTION_SEND,intent.action);assertEquals("image/*",intent.type)
         assertTrue(intent.getStringExtra(Intent.EXTRA_TEXT)!!.contains("LOTE-A"));assertTrue(intent.getStringExtra(Intent.EXTRA_TEXT)!!.contains("LOTE-B"))
         val uri=intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
-        assertEquals("${app.packageName}.files",uri.authority);assertTrue(uri.path!!.startsWith("/compartilhamento_beta/"))
+        assertEquals("${app.packageName}.files",uri.authority);assertTrue(uri.path!!.startsWith("/compartilhamento_professional/"))
         assertEquals(1,intent.clipData!!.itemCount);assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION!=0)
         assertTrue(a.isFile)
     }
@@ -98,7 +98,7 @@ class StockShareFilesTest {
         val rows=listOf(first,second,foreign);val before=rows.map {it.toString()}
         val report=StockSharing.pdfReport(store,rows,"26/11/2026 07:00","Responsável fictício")
         assertEquals(1,report.pictures.size);assertEquals("selected.png",report.pictures.single().file.name)
-        assertTrue(report.period.contains("Responsável fictício"));assertTrue(report.team.contains("Santo Inácio"))
+        assertTrue(report.period.contains("Responsável fictício"));assertTrue(PersonalExport.report(report).team.isBlank())
         val text=report.sections.flatMap {it.rows}.flatten().joinToString("\n")
         assertTrue(text.contains("Liberar carreador sul"));assertTrue(text.contains("A conferir"));assertEquals(before,rows.map {it.toString()})
         assertFalse(text.contains("another-team-photo"))

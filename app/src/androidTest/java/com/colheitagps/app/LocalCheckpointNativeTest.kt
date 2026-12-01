@@ -43,7 +43,7 @@ class LocalCheckpointNativeTest {
             assertEquals("SYNTHETIC-PHOTO-BYTES",File(restored.directory,"files/foto.jpg").readText())
             assertEquals(raw,preferences.getString("pendencias",null));assertFalse(source.exists())
             assertEquals(raw,restored.snapshot.preferences.getValue("registros_v3")["pendencias"])
-            assertFalse(File(app.filesDir,"beta").exists())
+            assertFalse(File(app.filesDir,"professional").exists())
         } finally {
             names.forEach {target.deleteSharedPreferences(it)}
             fixture.deleteRecursively()

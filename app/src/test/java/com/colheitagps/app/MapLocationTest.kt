@@ -42,7 +42,7 @@ class MapLocationTest {
     @Test fun staleInvalidAndInaccuratePositionsNeverReplaceTheActualPosition() {
         val fixes = MapLocationFixes()
         assertFalse(fixes.accept(fix(age = 20_000)))
-        assertFalse(fixes.accept(fix(accuracy = 120f)))
+        assertFalse(fixes.accept(fix(accuracy = 300f)))
         assertFalse(fixes.accept(fix().apply { latitude = Double.NaN }))
         assertFalse(fixes.accept(fix().apply { latitude = 100.0 }))
         assertFalse(fixes.accept(fix().apply { accuracy = Float.NaN }))
@@ -54,6 +54,20 @@ class MapLocationTest {
         assertFalse(fixes.accept(fix(500.0, accuracy = 100f)))
         assertFalse(fixes.accept(fix(age = 5_000)))
         assertEquals(previous.latitude, fixes.last!!.latitude, 0.0)
+    }
+
+    @Test fun aCachedSatelliteFixIsShownAsOldUntilARealNewFixArrives() {
+        val fixes=MapLocationFixes()
+        assertTrue(fixes.seedLastKnown(fix(age=40_000)))
+        assertFalse(fixes.fresh())
+        advance(1_000);assertTrue(fixes.accept(fix(5.0)));assertTrue(fixes.fresh())
+        val wrong=MapLocationFixes();assertFalse(wrong.seedLastKnown(fix(provider=LocationManager.NETWORK_PROVIDER)))
+        assertFalse(wrong.seedLastKnown(fix(age=700_000)))
+    }
+    @Test fun anInitialWideSatelliteFixHasItsRealUncertaintyInsteadOfLeavingTheMapEmpty() {
+        val fixes=MapLocationFixes();assertTrue(fixes.accept(fix(accuracy=180f)))
+        assertEquals(180f,fixes.last!!.accuracy,0f)
+        advance(1_000);assertTrue(fixes.accept(fix(2.0,accuracy=6f)));assertEquals(6f,fixes.last!!.accuracy,0f)
     }
 
     @Test fun neitherNetworkNorUnverifiableFusedPositionsCanDisplaceOrStartTheMapMarker() {
@@ -159,7 +173,7 @@ class MapLocationTest {
             shadowOf(manager).simulateLocation(fix()); shadowOf(Looper.getMainLooper()).idle()
             assertTrue(updates.last().second)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
-            assertFalse(updates.last().second); assertTrue(updates.last().third.contains("última posição"))
+            assertFalse(updates.last().second); assertTrue(updates.last().third.contains("última posição",true))
             shadowOf(manager).setProviderEnabled(LocationManager.GPS_PROVIDER, false)
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(updates.last().second)

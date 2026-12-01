@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-29",
+  "version": "1.0.0-beta.1",
+  "versionCode": 1,
+  "package": "com.dmagro.operacional",
+  "sourceCommit": "0e7b1473fa9090d18673329b6d74f926abf8e848",
+  "certificateSha256": "05bfba9113f17fd8e68e16936e8f0337183668c00b4f03cfdbf3a8091fc3b5bf",
+  "apkSha256": "b2b87189453ddcce5bf73d8c353deef95906f18b0c1def9dd9f42c1870643d25",
+  "apkSize": 10362012,
+  "apkUrl": "https://github.com/Diegomachadosl10/colheita-gps-oficial/releases/download/professional-v1.0.0-beta.1/DM-AGRO-Professional-1.0.0-beta.1.apk",
+  "channelUrl": "https://github.com/Diegomachadosl10/colheita-gps-oficial/releases/download/professional-channel/dm-agro-professional-update.json",
+  "channelHttpStatus": 200,
+  "publishedPrerelease": true,
+  "stablePreserved": "v2.2.8",
+  "validationRun": 46304140561,
+  "finalizationRun": 46305768685,
+  "androidTests": {
+    "tests": 442,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 140
+  },
+  "nativeTests": 4,
+  "emulatedRulesChecks": 72,
+  "serviceAndDeliveryTests": 61,
+  "channelGateTests": 4,
+  "liveClientChecks": 19,
+  "temporaryAuthAccountsDeleted": 3,
+  "temporaryFirestoreDocumentsDeleted": 5,
+  "rulesPublished": true,
+  "stableRulesBlockIdentical": true,
+  "approvedRulesSha256": "d58a40ea85192ca872afd1e75535ef16f553cfee222a117ddb5c2b5b6a09ebc5",
+  "signedInstall": {
+    "result": "PASS",
+    "package": "com.dmagro.operacional",
+    "permanentCertificate": "05bfba9113f17fd8e68e16936e8f0337183668c00b4f03cfdbf3a8091fc3b5bf",
+    "nativeFieldTests": 4,
+    "freshInstall": true,
+    "sameVersionReinstallPreservesPreferencesAndFile": true,
+    "foreignSigningKeyRejected": true,
+    "welcomeScreen": true,
+    "airplaneModeEnabledForFieldTests": true,
+    "crossVersionUpgrade": "internal version-code-0 fixture to exact public version-code-1 APK; preferences and file preserved"
+  },
+  "limits": [
+    "Physical satellite acquisition and map accuracy still require a field pilot.",
+    "Independent notification and credential-recovery Worker not deployed.",
+    "Custom shifts and global deduplicated harvested-area indicator pending.",
+    "Local assistant uses defined operational parsing; Android voice recognition may need connectivity."
+  ],
+  "releaseBootstrap": "All validation jobs passed. GITHUB_TOKEN returned 403 on release creation. Authorized connected GitHub account created drafts; Actions uploaded/published APK and finalized channel successfully. No token or signing key was exported."
+}

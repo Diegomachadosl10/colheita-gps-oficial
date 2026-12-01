@@ -39,7 +39,7 @@ internal class OfflineEntryStore(context: Context,
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1))
     }
 ) {
-    private val root=File(context.applicationContext.noBackupFilesDir,"beta_access_lease").apply {mkdirs()}
+    private val root=File(context.applicationContext.noBackupFilesDir,"professional_access_lease").apply {mkdirs()}
     private fun file(uid: String): AtomicFile {
         require(uid.isNotBlank())
         val name=MessageDigest.getInstance("SHA-256").digest(uid.toByteArray()).joinToString("") {"%02x".format(it)}
@@ -88,7 +88,7 @@ internal class OfflineEntryStore(context: Context,
         try {output.write(bytes);target.finishWrite(output)} catch(error:Exception) {target.failWrite(output);throw error}
     }
     companion object {
-        private const val ALIAS="dm_agro_beta_access_v1"
+        private const val ALIAS="dm_agro_professional_access_v1"
         @Synchronized private fun deviceKey():SecretKey {
             val store=KeyStore.getInstance("AndroidKeyStore").apply {load(null)}
             (store.getKey(ALIAS,null) as? SecretKey)?.let {return it}

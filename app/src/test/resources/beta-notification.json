@@ -3,8 +3,8 @@
   "team": "santo_inacio_C",
   "title": "Nova pendência",
   "body": "Pessoa fictícia · FICTICIO · Revisar rolamento",
-  "environment": "beta",
+  "environment": "professional",
   "protocol": "1",
-  "workspace": "ambientes/beta",
+  "workspace": "ambientes/professional",
   "targetUid": "supA"
 }

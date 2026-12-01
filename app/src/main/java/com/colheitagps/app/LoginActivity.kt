@@ -43,6 +43,7 @@ class LoginActivity : Activity() {
     private var resumed=false
     private var needsVerification=false
     private var deferredSignInError:String?=null
+    private var enrollmentName=""
     private val slowSignIn=Runnable {
         val pending=SignInAttempts.requests.current
         if(onLoginPage&&pending!=null&&!pending.task.isComplete&&!isFinishing&&!isDestroyed) {
@@ -51,13 +52,14 @@ class LoginActivity : Activity() {
             connectionMessage?.text="O serviço de entrada está demorando a responder. A tentativa continua em andamento. Você pode voltar à tela inicial do celular e tentar outra rede."
         }
     }
-    private val frentes = arrayOf("Santo Inácio", "Santa Inês", "Itororó", "Cafeara", "Lupionópolis", "Colorado", "Sandovalina", "Jardim Olinda", "Itaguajé")
-    private val ids = arrayOf("santo_inacio", "santa_ines", "itororo", "cafeara", "lupionopolis", "colorado", "sandovalina", "jardim_olinda", "itaguaje")
     private fun notice(message: String) {
         if (!isFinishing && !isDestroyed) AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK", null).show()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enrollmentName=savedInstanceState?.getString("enrollmentName").orEmpty()
+        FrontCatalog.load(applicationContext)
+        FrontCatalog.refresh(applicationContext)
         ui = AccessUi(this)
         val pending=SignInAttempts.requests.current
         if(pending!=null&&!pending.task.isComplete) login()
@@ -79,6 +81,7 @@ class LoginActivity : Activity() {
     override fun onStart() {super.onStart();if(waiting) watchApproval();if(onLoginPage) observeSignIn()}
     override fun onStop() {listener?.remove();listener=null;observedSignIn=null;waitHandler.removeCallbacks(slowSignIn);super.onStop()}
     override fun onDestroy() {attempt++;listener?.remove();waitHandler.removeCallbacksAndMessages(null);super.onDestroy()}
+    override fun onSaveInstanceState(outState:Bundle) {outState.putString("enrollmentName",enrollmentName);super.onSaveInstanceState(outState)}
 
     private fun page(title: String, description: String): LinearLayout {
         if(onWelcomePage || opening) ui=AccessUi(this)
@@ -102,7 +105,7 @@ class LoginActivity : Activity() {
         error is FirebaseNetworkException -> "Sem conexão com o serviço de acesso. Verifique a internet e tente novamente."
         error is FirebaseTooManyRequestsException -> "Muitas tentativas. Aguarde alguns minutos e tente novamente."
         error is FirebaseAuthException -> when (error.errorCode) {
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "Esta matrícula ainda possui uma credencial no Firebase Authentication. Se o número foi digitado errado ou o acesso foi desativado, peça ao administrador para corrigir a matrícula ou excluir definitivamente a conta. Não basta remover o cadastro do Firestore."
+            "ERROR_EMAIL_ALREADY_IN_USE" -> "Esta matrícula já possui uma senha de acesso. Use Entrar com a mesma matrícula e senha para concluir seu cadastro neste aplicativo. Se não conseguir, procure o administrador; não é necessário excluir a conta."
             "ERROR_USER_DISABLED" -> "Esta conta foi desativada. Procure o administrador principal."
             "ERROR_OPERATION_NOT_ALLOWED" -> "O acesso por senha está indisponível no Firebase. Informe o administrador."
             "ERROR_WEAK_PASSWORD" -> "Escolha uma senha com pelo menos 8 caracteres."
@@ -139,7 +142,7 @@ class LoginActivity : Activity() {
         connectionMessage=ui.text("").apply {visibility=View.GONE}
         ui.add(card,connectionMessage!!,8)
         ui.button(card, "Verificar atualização", true) { startActivity(Intent(this, UpdateActivity::class.java)) }
-        ui.button(card, "Solicitar acesso", true) { if (!busy) register() }
+        if(!BetaWorkspace.personalUse) ui.button(card, "Solicitar acesso", true) { if (!busy) register() }
         ui.button(card, "Recuperar senha", true) {
             if (!busy) {
                 val email = id.text.toString().trim()
@@ -178,29 +181,67 @@ class LoginActivity : Activity() {
             }
         }
     }
+    private fun createAccess() {
+        val card=page("Criar acesso","Primeiro crie seu acesso. Na próxima etapa, escolha sua frente, turno e perfil para solicitar a aprovação.")
+        val matricula=ui.field(card,"Número de matrícula").apply {inputType=InputType.TYPE_CLASS_NUMBER;filters=arrayOf(android.text.InputFilter.LengthFilter(20))}
+        val name=ui.field(card,"Nome completo").apply {setText(enrollmentName);filters=arrayOf(android.text.InputFilter.LengthFilter(100))}
+        val password=ui.field(card,"Criar senha (mínimo 8 caracteres)",true)
+        val confirmation=ui.field(card,"Confirmar senha",true)
+        val submit=ui.button(card,"Continuar") {}
+        submit.setOnClickListener {
+            if(busy) return@setOnClickListener
+            val number=matricula.text.toString().trim();val fullName=name.text.toString().trim();val secret=password.text.toString()
+            if(!number.matches(Regex("[0-9]{1,20}"))||fullName.length !in 3..100||secret.length<8||secret!=confirmation.text.toString()) {
+                notice("Confira a matrícula, o nome completo e as senhas iguais com pelo menos 8 caracteres.");return@setOnClickListener
+            }
+            if(auth.currentUser!=null) {register(true);return@setOnClickListener}
+            val generation=++attempt
+            enrollmentName=fullName;busy=true;submit.isEnabled=false;submit.text="Criando acesso…"
+            val fields=listOf(matricula,name,password,confirmation);fields.forEach {it.isEnabled=false}
+            auth.createUserWithEmailAndPassword(AccessPolicy.internalEmail(number),secret).addOnCompleteListener {result->
+                if(isDestroyed||generation!=attempt) return@addOnCompleteListener
+                busy=false;fields.forEach {it.isEnabled=true};submit.isEnabled=true;submit.text="Continuar"
+                if(result.isSuccessful) register(true) else notice(errorMessage(result.exception?:Exception(),true))
+            }
+        }
+        ui.button(card,"Voltar ao login",true) {if(!busy) login()}
+    }
     private fun register(existing: Boolean = false) {
+        if(BetaWorkspace.personalUse) {notice("Esta versão é de uso pessoal. Entre com sua conta existente; não é necessário cadastrar uma frente.");return}
+        if(!existing) {createAccess();return}
+        if(auth.currentUser==null) {login();return}
         val card = page(if (existing) "Concluir cadastro" else "Criar conta",
-            "Escolha sua frente e turno. Somente nossa equipe nesta Beta. Supervisores aguardam aprovação de Diego Machado. Operadores, tratoristas e ajudantes aguardam o supervisor da própria frente.")
+            "Escolha sua frente e turno. Somente nossa equipe neste aplicativo. Supervisores aguardam aprovação de Diego Machado. Operadores, tratoristas e ajudantes aguardam o supervisor da própria frente.")
         val matricula = ui.field(card, "Número de matrícula").apply { inputType = InputType.TYPE_CLASS_NUMBER }
         if (existing) {
             matricula.setText(auth.currentUser?.email?.substringBefore("@")?.removePrefix("matricula."))
             matricula.isEnabled = false
         }
-        val name = ui.field(card, "Nome completo")
-        val front = ui.spinner(card, "Frente", frentes)
+        val name = ui.field(card, "Nome completo").apply {
+            setText(enrollmentName.ifBlank {auth.currentUser?.displayName.orEmpty()})
+            filters=arrayOf(android.text.InputFilter.LengthFilter(100))
+        }
+        FrontCatalog.load(applicationContext)
+        val ids=TeamPolicy.enrollmentFronts.keys.toMutableList()
+        val front = ui.spinner(card, "Frente", ids.map {TeamPolicy.enrollmentFronts.getValue(it)}.toTypedArray())
+        FrontCatalog.refresh(applicationContext) {changed->
+            if(changed&&!busy&&!isDestroyed&&front.isAttachedToWindow) {
+                val selected=ids.getOrNull(front.selectedItemPosition)
+                ids.clear();ids.addAll(TeamPolicy.enrollmentFronts.keys)
+                front.adapter=android.widget.ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,ids.map {TeamPolicy.enrollmentFronts.getValue(it)})
+                front.setSelection(ids.indexOf(selected).coerceAtLeast(0))
+            }
+        }
         val shift = ui.spinner(card, "Turno", arrayOf("A", "B", "C")).apply { setSelection(2) }
         val role = ui.profileChoice(card)
-        val password = if (!existing) ui.field(card, "Criar senha (mínimo 8 caracteres)", true) else null
-        val confirmation = if (!existing) ui.field(card, "Confirmar senha", true) else null
         val submit = ui.button(card, "Concluir cadastro") {}
         submit.setOnClickListener {
             if (busy) return@setOnClickListener
+            if(front.selectedItemPosition !in ids.indices) {notice("Atualize a lista de frentes e tente novamente.");return@setOnClickListener}
             val m = matricula.text.toString().trim()
             val n = name.text.toString().trim()
-            val secret = password?.text?.toString().orEmpty()
-            if (!m.matches(Regex("[0-9]{1,20}")) || n.length < 3 ||
-                (!existing && (secret.length < 8 || secret != confirmation?.text?.toString()))) {
-                notice("Confira a matrícula, o nome e as senhas iguais com pelo menos 8 caracteres.")
+            if (!m.matches(Regex("[0-9]{1,20}")) || n.length !in 3..100) {
+                notice("Confira a matrícula e o nome completo.")
                 return@setOnClickListener
             }
             val data = hashMapOf<String, Any>(
@@ -221,18 +262,11 @@ class LoginActivity : Activity() {
                     busy = false
                     if (it.isSuccessful) { if(data["status"]=="pendente") AgroNotifications.event(applicationContext,"user"); verify() } else {
                         register(true)
-                        notice("Sua conta de acesso foi criada, mas o cadastro não foi salvo. Confira a internet e tente novamente. No cadastro de supervisor, o administrador também precisa ter publicado as regras da versão 1.8.0. Se sair, entre com a mesma matrícula e senha para concluir.")
+                        notice("Sua senha de acesso foi criada, mas o cadastro ainda não foi confirmado. Confira a conexão e tente novamente. Se continuar, procure o administrador. Entre com a mesma matrícula e senha para concluir; não crie outra conta.")
                     }
                 }
             }
-            if (existing) saveRequest() else auth.createUserWithEmailAndPassword(AccessPolicy.internalEmail(m), secret)
-                .addOnCompleteListener {
-                    if (isDestroyed) return@addOnCompleteListener
-                    if (it.isSuccessful) saveRequest() else {
-                        busy = false; submit.isEnabled = true; submit.text = "Concluir cadastro"; role.setSelectable(true)
-                        notice(errorMessage(it.exception ?: Exception(), true))
-                    }
-                }
+            saveRequest()
         }
         ui.button(card, if (existing) "Sair da conta" else "Voltar ao login", true) { if (!busy) logout() }
     }

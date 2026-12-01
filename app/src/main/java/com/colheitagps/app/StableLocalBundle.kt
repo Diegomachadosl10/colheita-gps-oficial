@@ -59,7 +59,7 @@ internal class StableLocalBundle(context:Context,
         return file
     }
     private fun bucket(uid:String,team:String):File {
-        val root=folder(File(app.noBackupFilesDir.canonicalFile,"beta_transition"))
+        val root=folder(File(app.noBackupFilesDir.canonicalFile,"professional_transition"))
         val owner=hex(digest().digest(uid.toByteArray(Charsets.UTF_8)))
         return folder(checked(folder(checked(root,owner)),team))
     }
