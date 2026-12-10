@@ -15,6 +15,19 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * The personal install can open the owner's existing on-device records without
+ * a server round-trip. The UID comes from the restored Firebase Auth session,
+ * not a typed field or an intent. Firebase tokens and remote rules are unchanged.
+ */
+internal object PersonalOfflineAccess {
+    fun eligible(uid: String?, personalUse: Boolean): Boolean =
+        personalUse && uid != null && TeamPolicy.primary(uid)
+
+    fun forOwner(uid: String, personalUse: Boolean): TeamAccess? =
+        if (eligible(uid, personalUse)) TeamAccess(uid, emptyMap()) else null
+}
+
 /** A bounded lease from a successful server entry, never a password or Firebase token. */
 internal object OfflineEntryPolicy {
     const val WINDOW_MS = 24 * 60 * 60 * 1000L

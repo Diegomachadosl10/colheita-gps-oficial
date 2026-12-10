@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -28,8 +29,20 @@ internal object AccessRepository {
     }
     fun offlineEntry() = offlineUid?.let {it==FirebaseAuth.getInstance().currentUser?.uid}==true
     fun offlineEntryExpired():Boolean = offlineEntry() && recentEntry()==null
-    fun recentEntry(): TeamAccess? = FirebaseAuth.getInstance().currentUser?.uid?.let {uid->
-        if(offlineUid==uid) offline.read(uid).also {if(it==null) {offlineUid=null;entry.reject(uid)}} else entry.recent(uid)
+    private fun hasValidatedInternet(context: Context): Boolean {
+        val network = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val active = network.activeNetwork ?: return false
+        return network.getNetworkCapabilities(active)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
+    fun recentEntry(): TeamAccess? = FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
+        if (PersonalOfflineAccess.eligible(uid, BetaWorkspace.personalUse) &&
+            !hasValidatedInternet(FirebaseApp.getInstance().applicationContext)) {
+            return PersonalOfflineAccess.forOwner(uid, BetaWorkspace.personalUse)
+        }
+        if (offlineUid == uid) offline.read(uid).also {
+            if (it == null) { offlineUid = null; entry.reject(uid) }
+        } else entry.recent(uid)
     }
     private fun rejected(uid: String, error: Exception) {
         if (AccessFailures.code(error) in setOf("PERMISSION_DENIED", "UNAUTHENTICATED", "SESSION_CHANGED", "PROFILE_INVALID")) {
@@ -76,6 +89,11 @@ internal object AccessRepository {
     fun loadEntry(activity: Activity, success: (Map<String, Any>?) -> Unit, failure: (Exception) -> Unit) {
         FrontCatalog.load(activity)
         val user = FirebaseAuth.getInstance().currentUser ?: return failure(AccessFailure("UNAUTHENTICATED"))
+        val personal = PersonalOfflineAccess.forOwner(user.uid, BetaWorkspace.personalUse)
+        if (personal != null && !hasValidatedInternet(activity.applicationContext)) {
+            offlineUid = null
+            return success(personal.profile)
+        }
         entry.request(user.uid) {
             val network=activity.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val cached=if(network.activeNetwork==null) offline.read(user.uid) else null
@@ -100,8 +118,13 @@ internal object AccessRepository {
                 } else {
                     val error=checked.exception?:AccessFailure("CONNECTION_FAILED")
                     rejected(user.uid,error)
-                    val saved=if(OfflineEntryPolicy.networkFailure(error)) offline.read(user.uid) else null
-                    if(saved!=null) {offlineUid=user.uid;Tasks.forResult(saved.profile)} else Tasks.forException(error)
+                    val saved = if (OfflineEntryPolicy.networkFailure(error)) {
+                        personal ?: offline.read(user.uid)
+                    } else null
+                    if (saved != null) {
+                        offlineUid = if (personal == null) user.uid else null
+                        Tasks.forResult(saved.profile)
+                    } else Tasks.forException(error)
                 }
               }
             }
