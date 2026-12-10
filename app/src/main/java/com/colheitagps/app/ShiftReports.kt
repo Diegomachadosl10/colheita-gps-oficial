@@ -29,11 +29,11 @@ internal object ShiftReports {
     }
 
     fun text(team: String, record: JSONObject): String = buildString {
-        append("DM AGRO • RELATÓRIO DE TURNO\n${TeamPolicy.label(team)}\n")
+        append("RELATÓRIO\n")
         append("Data operacional: ${record.optString("dataCadastro")}\n")
         record.optString("registradoPorNome").takeIf { it.isNotBlank() }?.let { append("Responsável: $it\n") }
         record.optString("os").takeIf { it.isNotBlank() }?.let { append("Lote / O.S.: $it\n") }
         append("\nRELATO\n${record.optString("descricao")}\n")
-        record.optString("pendencias").takeIf { it.isNotBlank() }?.let { append("\nPARA O PRÓXIMO TURNO\n$it\n") }
+        record.optString("pendencias").takeIf { it.isNotBlank() }?.let { append("\nA FAZER\n$it\n") }
     }.trim()
 }

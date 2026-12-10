@@ -8,10 +8,12 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>
+
     <application
         android:allowBackup="true"
         android:label="DM AGRO"
-        android:icon="@drawable/colheita_gps_icone_correto"
+        android:icon="@drawable/ic_dm_agro_professional"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <provider

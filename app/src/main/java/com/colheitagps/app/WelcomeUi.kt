@@ -22,20 +22,19 @@ internal object WelcomeUi {
         root.addView(FieldLandscape(activity),LinearLayout.LayoutParams(-1,ui.dp(132)))
         ui.add(root,ui.text("DM AGRO",38f,palette.text,true).apply { gravity=Gravity.CENTER },8)
         ui.add(root,ui.text(BetaWorkspace.SUBTITLE,16f,palette.accent,true).apply { gravity=Gravity.CENTER },0)
-        ui.add(root,ui.text(BetaWorkspace.TITLE,15f,palette.muted).apply { gravity=Gravity.CENTER },10)
         val verse=DailyVerse.forDate()
-        val reading=ui.card().apply { background=ui.background(0xFFE2F4D9.toInt(),20);elevation=0f }
+        val reading=ui.card().apply { background=ui.background(0xFFFFF0D5.toInt(),20);elevation=0f }
         ui.add(root,reading,24)
         ui.add(reading,ui.text("VERSÍCULO DO DIA",12f,ui.green,true),0)
         ui.add(reading,ui.text(verse.text,19f,ui.dark).apply { setTextIsSelectable(true) },10)
         ui.add(reading,ui.text(verse.reference,14f,ui.green,true),8)
         ui.button(root,"Entrar") { login() }.apply { background=ui.background(palette.primary,16);setTextColor(Color.WHITE) }
-        ui.button(root,"Solicitar acesso",true) { register() }.apply {
+        if(!BetaWorkspace.personalUse) ui.button(root,"Solicitar acesso",true) { register() }.apply {
             background=ui.background(Color.TRANSPARENT,16).apply { setStroke(ui.dp(1),palette.accent) };setTextColor(palette.accent)
         }
         ui.button(root,"Sobre o aplicativo",true) {
-            AlertDialog.Builder(activity).setTitle("DM AGRO — Colheita GPS")
-                .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\nEntre com matrícula e senha ou solicite seu acesso. Operadores aguardam aprovação da própria equipe; supervisores entram ao concluir o cadastro.\n\nCriado por Diego Machado.")
+            AlertDialog.Builder(activity).setTitle("DM AGRO")
+                .setMessage("Gestão da colheita com mapas e GPS, pendências, peças, estoque, chuva e caminhões.\n\n"+(if(BetaWorkspace.personalUse) "Versão de uso pessoal. Entre com sua conta existente; seus registros abrem diretamente, sem escolher uma frente." else "Entre com matrícula e senha ou solicite seu acesso.")+"\n\nCriado por Diego Machado.")
                 .setPositiveButton("Entendi",null).show()
         }.apply { background=ui.background(Color.TRANSPARENT);setTextColor(palette.accent) }
         ui.add(root,ui.text("Criado por Diego Machado",12f,palette.muted).apply { gravity=Gravity.CENTER },12)

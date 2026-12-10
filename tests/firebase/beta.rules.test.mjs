@@ -2,7 +2,7 @@ import {before,after,beforeEach,test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,updateDoc,getDoc,getDocs,deleteDoc,collection,query,where,serverTimestamp} from 'firebase/firestore';
-const root='ambientes/beta';
+const root='ambientes/professional';
 const owner='Z8zjZP3iWjRSD6imwiDO4VLboOY2';
 const team='santo_inacio_A';
 let env;
@@ -26,6 +26,45 @@ test('every profile waits for approval and a candidate cannot approve themselves
   await assertFails(updateDoc(doc(db(uid),root,'usuarios',uid),{papel:requested,perfil:requested,status:'aprovado'}));
  }
  await assertFails(setDoc(doc(db('fakeSup'),root,'usuarios','fakeSup'),profile('supervisor')));
+});
+const catalog=(version=1,fronts={santo_inacio:{nome:'Santo Inácio',ativa:true},nova_frente:{nome:'Nova frente',ativa:true}})=>({schema:1,versao:version,frentes:fronts,atualizadoEm:serverTimestamp()});
+test('signup directory requires credentials; pending accounts see only names and private data remains protected',async()=>{
+ await assertSucceeds(setDoc(doc(db(owner),root,'configuracao','frentes'),catalog()));
+ const anonymous=env.unauthenticatedContext().firestore();
+ await assertFails(getDoc(doc(anonymous,root,'configuracao','frentes')));
+ await assertSucceeds(getDoc(doc(db('pending'),root,'configuracao','frentes')));
+ await assertFails(getDoc(doc(db('pending'),root,'usuarios','op')));
+ await assertFails(getDoc(doc(db('pending'),...path())));
+ await assertFails(getDocs(collection(anonymous,root,'configuracao')));
+ await assertFails(getDoc(doc(anonymous,root,'configuracao','servico')));
+ await assertFails(getDoc(doc(anonymous,root,'usuarios','op')));
+ await assertFails(getDoc(doc(anonymous,...path())));
+ await assertFails(setDoc(doc(anonymous,root,'configuracao','frentes'),catalog(2)));
+});
+test('only Diego manages catalogue revisions; front IDs cannot disappear and no credentials belong in it',async()=>{
+ const ref=uid=>doc(db(uid),root,'configuracao','frentes');
+ await assertFails(setDoc(ref('sup'),catalog()));
+ await assertFails(setDoc(ref('op'),catalog()));
+ await assertFails(setDoc(ref(owner),{...catalog(),secret:'forbidden'}));
+ await assertSucceeds(setDoc(ref(owner),catalog()));
+ const changed=catalog(2,{santo_inacio:{nome:'Santo Inácio renomeada',ativa:false},nova_frente:{nome:'Nova frente',ativa:true}});
+ await assertSucceeds(setDoc(ref(owner),changed));
+ await assertFails(setDoc(ref(owner),catalog(2)));
+ await assertFails(setDoc(ref(owner),catalog(3,{nova_frente:{nome:'Nova frente',ativa:true}})));
+ await assertFails(deleteDoc(ref(owner)));
+});
+test('a registered new front supports enrollment and approved operations while archives keep their history',async()=>{
+ const ref=doc(db(owner),root,'configuracao','frentes');
+ await assertSucceeds(setDoc(ref,catalog()));
+ await assertSucceeds(setDoc(doc(db('candidate'),root,'usuarios','candidate'),profile('operador','A','nova_frente','pendente')));
+ await assertSucceeds(updateDoc(doc(db(owner),root,'usuarios','candidate'),{status:'aprovado'}));
+ const entry=row('candidate','new',{equipeId:'nova_frente_A',frenteId:'nova_frente',dados:{id:'new',descricao:'Problema fictício',concluida:false}});
+ await assertSucceeds(setDoc(doc(db('candidate'),...path('new','nova_frente_A')),entry));
+ await assertSucceeds(setDoc(ref,catalog(2,{santo_inacio:{nome:'Santo Inácio',ativa:true},nova_frente:{nome:'Nova frente',ativa:false}})));
+ await assertFails(setDoc(doc(db('late'),root,'usuarios','late'),profile('operador','A','nova_frente','pendente')));
+ await assertSucceeds(getDoc(doc(db('candidate'),...path('new','nova_frente_A'))));
+ await assertSucceeds(updateDoc(doc(db('candidate'),...path('new','nova_frente_A')),{...edit('candidate',{id:'new',descricao:'Correção preservada'})}));
+ await assertFails(setDoc(doc(db('unknown'),root,'usuarios','unknown'),profile('operador','A','inexistente','pendente')));
 });
 test('only Diego approves supervisor and supervisors approve helpers across their front',async()=>{
  await assertFails(updateDoc(doc(db('sup'),root,'usuarios','pendingSup'),{papel:'supervisor',perfil:'supervisor',status:'aprovado'}));

@@ -9,7 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 
-internal enum class FieldIcon { BRAND, MAP, PENDING, EQUIPMENT, PART, RAIN, STOCK, ORDER, REPORT, OCCURRENCE, TRUCK, CALENDAR, PEOPLE, WEATHER, BELL, ADD, SHARE, HISTORY }
+internal enum class FieldIcon { BRAND, MAP, PENDING, EQUIPMENT, PART, RAIN, STOCK, ORDER, REPORT, OCCURRENCE, TRUCK, CALENDAR, PEOPLE, WEATHER, BELL, ADD, SHARE, HISTORY, CAMERA }
 
 /** Native vector icons stay sharp at every Android font/display size. */
 internal class FieldIconView(context: android.content.Context, private val icon: FieldIcon, private val iconColor:Int=AppTheme.colors(context).accent) : View(context) {
@@ -22,6 +22,7 @@ internal class FieldIconView(context: android.content.Context, private val icon:
         fun rect(l: Float, t: Float, r: Float, b: Float) { canvas.drawRoundRect(l, t, r, b, 2f, 2f, ink) }
         fun circle(x: Float, y: Float, r: Float) { canvas.drawCircle(x, y, r, ink) }
         when (icon) {
+            FieldIcon.CAMERA -> {rect(4f,12f,44f,42f);circle(24f,27f,10f);line(11f,12f,15f,5f,30f,5f,34f,12f)}
             FieldIcon.ADD -> {line(24f,9f,24f,39f);line(9f,24f,39f,24f)}
             FieldIcon.SHARE -> {circle(12f,24f,6f);circle(36f,10f,6f);circle(36f,38f,6f);line(17f,21f,31f,13f);line(17f,27f,31f,35f)}
             FieldIcon.HISTORY -> {canvas.drawArc(7f,7f,43f,43f,-145f,295f,false,ink);line(6f,5f,6f,17f,18f,17f);line(25f,14f,25f,26f,33f,30f)}
@@ -76,29 +77,51 @@ internal class DashboardUi(private val activity: Activity) {
     }
     fun brand(): View = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(FieldIconView(activity,FieldIcon.BRAND,0xFFB7E9AF.toInt()), LinearLayout.LayoutParams(dp(47), dp(47)))
+        addView(FieldIconView(activity,FieldIcon.BRAND,0xFFF1C16B.toInt()), LinearLayout.LayoutParams(dp(47), dp(47)))
         addView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0)
             addView(text("DM AGRO",26f,Color.WHITE,true))
             addView(text(BetaWorkspace.SUBTITLE,11f,0xFFD1E8D3.toInt()).apply { maxLines = 2 })
-            addView(text("BETA GRATUITA",10f,0xFFB7E9AF.toInt(),true))
         }, LinearLayout.LayoutParams(0,-2,1f))
     }
     data class Tile(val title: String, val icon: FieldIcon, val action: () -> Unit, val badge: Int = 0)
+    data class Metric(val title: String, val value: String, val detail: String, val action: () -> Unit)
+    fun metrics(container: LinearLayout, values: List<Metric>) {
+        val columns = if (activity.resources.configuration.fontScale >= 1.3f || activity.resources.configuration.screenWidthDp < 360) 1 else 2
+        for (group in values.chunked(columns)) {
+            val row = LinearLayout(activity).apply {orientation = LinearLayout.HORIZONTAL;isBaselineAligned = false}
+            for ((index, value) in group.withIndex()) {
+                row.addView(panel(value.action).apply {
+                    tag = "indicadorInicio"
+                    minimumHeight = dp(96)
+                    setPadding(dp(14),dp(12),dp(14),dp(12))
+                    contentDescription = "${value.title}: ${value.value}. ${value.detail}"
+                    addView(text(value.title,12f,palette.muted,true))
+                    addView(text(value.value,25f,palette.text,true).apply {setPadding(0,dp(6),0,dp(4))})
+                    addView(text(value.detail,11f,palette.muted))
+                },LinearLayout.LayoutParams(0,-1,1f).apply {if(index>0) marginStart=dp(12)})
+            }
+            if(group.size<columns) row.addView(View(activity),LinearLayout.LayoutParams(0,-1,1f).apply {marginStart=dp(12)})
+            container.addView(row,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(12)})
+        }
+    }
     fun grid(container: LinearLayout, tiles: List<Tile>) {
         val columns = if (activity.resources.configuration.fontScale >= 1.45f || activity.resources.configuration.screenWidthDp in 1..319) 1 else 2
         for (rowItems in tiles.chunked(columns)) {
             val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             for ((index, tile) in rowItems.withIndex()) {
                 val card=panel(tile.action).apply {
-                    orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(88)
+                    orientation=LinearLayout.VERTICAL;gravity=Gravity.TOP;minimumHeight=dp(112)
                     contentDescription=tile.title+if(tile.badge>0) ", ${tile.badge} em aberto" else ""
-                    addView(FieldIconView(activity,tile.icon),LinearLayout.LayoutParams(dp(32),dp(32)))
+                    addView(FieldIconView(activity,tile.icon).apply {
+                        setPadding(dp(6),dp(6),dp(6),dp(6))
+                        background=GradientDrawable().apply {setColor(palette.alternate);cornerRadius=dp(12).toFloat()}
+                    },LinearLayout.LayoutParams(dp(42),dp(42)))
                     addView(LinearLayout(activity).apply {
-                        orientation=LinearLayout.VERTICAL;setPadding(dp(10),0,0,0)
-                        addView(text(tile.title,15f,bold=true))
-                        if(tile.badge>0) addView(text("${tile.badge} em aberto",12f,mint))
-                    },LinearLayout.LayoutParams(0,-2,1f))
+                        orientation=LinearLayout.VERTICAL;setPadding(0,dp(10),0,0)
+                        addView(text(tile.title,16f,bold=true))
+                        if(tile.badge>0) addView(text("${tile.badge} em aberto",12f,palette.danger,true).apply {setPadding(0,dp(4),0,0)})
+                    },LinearLayout.LayoutParams(-1,-2))
                 }
                 row.addView(card, LinearLayout.LayoutParams(0, -1, 1f).apply { if (index > 0) marginStart = dp(12) })
             }
@@ -115,7 +138,7 @@ internal class DashboardUi(private val activity: Activity) {
             message.contains("sincronizados", true) -> "Sincronizado"
             message.contains("conflito", true) || message.contains("indisponível", true) -> "Verificar sincronização"
             message.contains("aguardando", true) || message.contains("pendente", true) -> Regex("^[0-9]+ alterações aguardando envio").find(message)?.value?:if(message.startsWith("Salvo neste celular")) "Salvo neste celular • aguardando envio" else "Aguardando sincronização"
-            else -> "Conectando à equipe…"
+            else -> "Sincronizando meus registros…"
         }
     }
 }

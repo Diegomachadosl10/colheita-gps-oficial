@@ -13,10 +13,11 @@ import java.util.concurrent.Executors
 internal object FieldReportSharing {
     // Limit bitmap work to one job, including painted maps, when sharing is tapped repeatedly.
     private val worker=Executors.newSingleThreadExecutor {work->Thread(work,"dm-agro-images").apply {isDaemon=true}}
-    fun imageIntent(activity:Activity,report:FieldReport,uris:ArrayList<Uri>):Intent {
+    fun imageIntent(activity:Activity,source:FieldReport,uris:ArrayList<Uri>):Intent {
+        val report=PersonalExport.report(source)
         require(uris.isNotEmpty())
         return Intent(if(uris.size>1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
-            type="image/png";putExtra(Intent.EXTRA_TEXT,"${report.title} • ${report.team}\n${report.period}")
+            type="image/png";putExtra(Intent.EXTRA_TEXT,PersonalExport.text("${report.title}\n${report.period}"))
             if(uris.size==1) putExtra(Intent.EXTRA_STREAM,uris.first()) else putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData=ClipData.newUri(activity.contentResolver,report.title,uris.first()).apply {uris.drop(1).forEach {addItem(ClipData.Item(it))}}
@@ -35,7 +36,7 @@ internal object FieldReportSharing {
                 require(file.isFile&&file.length()>0)
                 FileProvider.getUriForFile(app,"${app.packageName}.files",file)
             })
-            activity.startActivity(Intent.createChooser(imageIntent(activity,report,uris),"Compartilhar imagem DM AGRO"))
+            activity.startActivity(Intent.createChooser(imageIntent(activity,report,uris),"Enviar imagem"))
             true
         } catch(_:Exception) {
             failure(activity,"Não foi possível compartilhar a imagem. Tente novamente.")
@@ -79,7 +80,7 @@ internal object FieldReportSharing {
         return Intent(Intent.ACTION_SEND).apply {
             type="application/pdf"
             putExtra(Intent.EXTRA_STREAM,uri)
-            putExtra(Intent.EXTRA_TEXT,"${report.title} • ${report.team}\n${report.period}")
+            putExtra(Intent.EXTRA_TEXT,PersonalExport.text("${report.title}\n${report.period}"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData=ClipData.newUri(app.contentResolver,report.title,uri)
         }
@@ -92,7 +93,7 @@ internal object FieldReportSharing {
             SharePreview.review(activity,intent,allowed) {
                 try {
                     if(!activity.isDestroyed&&!activity.isFinishing&&allowed())
-                        activity.startActivity(Intent.createChooser(intent,"Enviar PDF DM AGRO"))
+                        activity.startActivity(Intent.createChooser(PersonalExport.intent(intent),"Enviar PDF"))
                 } catch(_:Exception) {failure(activity,"Não foi possível enviar o PDF. Tente novamente.")}
             }
         } catch(_:Exception) {failure(activity,"Não foi possível preparar o PDF. Tente novamente.")}

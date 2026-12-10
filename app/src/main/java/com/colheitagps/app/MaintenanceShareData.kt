@@ -43,7 +43,7 @@ internal object MaintenanceShareData {
         val sentAt=Regex("^([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+([0-9]{2}:[0-9]{2})$").matchEntire(date.trim())
             ?.let {"${it.groupValues[1]} às ${it.groupValues[2]}"}?:date.trim()
         return buildString {
-            append("PENDÊNCIAS:\n\n$team\n\nEnviado em: $sentAt")
+            append("PENDÊNCIAS:\n\nEnviado em: $sentAt")
             for((groupIndex,group) in groups.entries.withIndex()) {
                 val (equipment,records)=group
                 append(if(groupIndex==0) "\n\n" else "\n\n\n")

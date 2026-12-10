@@ -1,0 +1,31 @@
+name: Novo DM AGRO - Finalizar primeiro canal
+
+on:
+  push:
+    branches: [dm-agro-professional-novo]
+    paths: ['delivery/**', '.github/workflows/professional-finalize.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  finalize:
+    if: github.ref == 'refs/heads/dm-agro-professional-novo'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m unittest discover -s delivery -p 'test_*.py'
+      - name: Concluir somente o canal da Beta ja homologada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 delivery/finalize-professional-channel.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DM-AGRO-Professional-Publicacao-Confirmada
+          path: .qa/professional-publication.json
+          retention-days: 90

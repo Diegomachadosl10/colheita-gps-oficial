@@ -30,7 +30,7 @@ internal object MaintenanceSharing {
                 type="image/png";putExtra(Intent.EXTRA_TEXT,if(image) "Pendências de manutenção • ${TeamPolicy.label(store.team)}\n${records.size} pendência${if(records.size==1) "" else "s"}" else message)
                 if(uris.size==1) putExtra(Intent.EXTRA_STREAM,uris.first()) else putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData=android.content.ClipData.newUri(app.contentResolver,"Pendências DM AGRO",uris.first()).apply {uris.drop(1).forEach {addItem(android.content.ClipData.Item(it))}}
+                clipData=android.content.ClipData.newUri(app.contentResolver,"Pendências",uris.first()).apply {uris.drop(1).forEach {addItem(android.content.ClipData.Item(it))}}
             }
         } catch(error:Exception) {folder.deleteRecursively();throw error}
     }
