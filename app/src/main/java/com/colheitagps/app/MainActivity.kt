@@ -359,55 +359,20 @@ class MainActivity : Activity() {
             setOnClickListener { acao() }
         }
 
-    // Abertura local, sem internet. Falha ou interrupção jamais bloqueia os mapas.
-    private val aberturaHandler = Handler(Looper.getMainLooper())
-    private var aberturaVideo: VideoView? = null
-    private val aberturaLimite = Runnable { encerrarAbertura() }
-
     private fun apresentacao() {
         val base = tela()
-        base.setBackgroundColor(0xFF081712.toInt())
-        val video = VideoView(this)
-        aberturaVideo = video
-        base.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        // Área de toque acessível: permite entrar imediatamente se desejar.
-        val pular = View(this).apply {
-            contentDescription = "Pular apresentação do DM Agro"
-            isFocusable = true
-            setOnClickListener { encerrarAbertura() }
+        base.setBackgroundColor(0xFF071810.toInt())
+        val imagem = ImageView(this).apply {
+            setImageResource(R.drawable.splash_dm_agro)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "DM AGRO - Colheita GPS - Criado por Diego Machado"
         }
-        base.addView(pular, FrameLayout.LayoutParams(-1, -1))
+        base.addView(imagem, FrameLayout.LayoutParams(-1, -1))
         setContentView(base)
         base.requestApplyInsets()
-
-        aberturaHandler.postDelayed(aberturaLimite, 5500L)
-        try {
-            video.setOnPreparedListener { player ->
-                if (aberturaVideo === video && !isFinishing && !isDestroyed) {
-                    player.isLooping = false
-                    video.start()
-                }
-            }
-            video.setOnCompletionListener { encerrarAbertura() }
-            video.setOnErrorListener { _, _, _ ->
-                encerrarAbertura()
-                true
-            }
-            video.setVideoURI(Uri.parse("android.resource://${packageName}/${R.raw.dm_agro_abertura}"))
-        } catch (_: Exception) {
-            encerrarAbertura()
-        }
-    }
-
-    private fun encerrarAbertura(abrirInicio: Boolean = true) {
-        aberturaHandler.removeCallbacks(aberturaLimite)
-        val video = aberturaVideo ?: return
-        aberturaVideo = null
-        video.setOnPreparedListener(null)
-        video.setOnCompletionListener(null)
-        video.setOnErrorListener(null)
-        try { video.stopPlayback() } catch (_: Exception) { }
-        if (abrirInicio && !isFinishing && !isDestroyed) inicio()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!isFinishing && !isDestroyed) inicio()
+        }, 2000L)
     }
 
     private fun redondo(s: String, acao: () -> Unit) =
@@ -2459,18 +2424,14 @@ class MainActivity : Activity() {
         }
     }
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (aberturaVideo != null) encerrarAbertura() else voltarTela()
-    }
+    override fun onBackPressed() { voltarTela() }
 
     override fun onPause() {
         super.onPause()
-        if (aberturaVideo != null) encerrarAbertura()
         mapa?.salvar()
     }
 
     override fun onDestroy() {
-        encerrarAbertura(abrirInicio = false)
         gpsListener?.let {
             gpsManager?.removeUpdates(it)
         }
