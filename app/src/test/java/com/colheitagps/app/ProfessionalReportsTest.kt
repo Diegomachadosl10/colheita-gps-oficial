@@ -86,6 +86,31 @@ class ProfessionalReportsTest {
         ReflectionHelpers.callInstanceMethod<Unit>(a,"relatoriosTurno")
         assertTrue(views(a.window.decorView).filterIsInstance<TextView>().any {it.text.toString().contains("Relato corrigido")})
     }
+    @Test fun theDailyReportIsEasyToFindAndSavesTodayWithPhotosWithoutNetwork() {
+        val a=activity()
+        val clock=java.time.Clock.fixed(now.atZone(java.time.ZoneId.of("UTC")).toInstant(),java.time.ZoneId.of("UTC"))
+        ReflectionHelpers.setField(a,"relogioCaminhoes",clock)
+        ReflectionHelpers.callInstanceMethod<Unit>(a,"relatoriosTurno")
+        val launch=views(a.window.decorView).filterIsInstance<android.widget.Button>().single {it.text.toString()=="+ Novo relatório diário"}
+        launch.performClick();shadowOf(Looper.getMainLooper()).idle()
+        val dialog=ShadowAlertDialog.getLatestAlertDialog()
+        val buttons=views(dialog.window!!.decorView).filterIsInstance<android.widget.Button>().map {it.text.toString()}
+        assertTrue(buttons.contains("Data do relatório: 27/11/2026"))
+        assertTrue(buttons.contains("Adicionar fotos (câmera ou galeria)"))
+        assertTrue(buttons.contains("Ver fotos anexadas"))
+        val fields=views(dialog.window!!.decorView).filterIsInstance<EditText>()
+        fields[0].setText("Hoje conferi os talhões e a estrada.")
+        val photo=java.io.File(a.filesDir,"fotos/diario.jpg");photo.parentFile!!.mkdirs();photo.writeBytes(byteArrayOf(1,2,3))
+        // Simulate the existing camera/gallery callback after it has copied the photo locally.
+        ReflectionHelpers.setField(a,"fotosFormulario",mutableListOf(photo.path))
+        val refresh=ReflectionHelpers.getField<()->Unit>(a,"atualizarFotosFormulario");refresh()
+        assertTrue(views(dialog.window!!.decorView).filterIsInstance<TextView>().any {it.text.toString().contains("Fotos anexadas: 1")})
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();shadowOf(Looper.getMainLooper()).idle()
+        val row=JSONArray(a.getSharedPreferences("registros_v3",0).getString(ShiftReports.GROUP,"[]")).getJSONObject(0)
+        assertEquals("27/11/2026",row.getString("dataCadastro"));assertEquals("Hoje conferi os talhões e a estrada.",row.getString("descricao"))
+        assertEquals(photo.path,row.getJSONArray("fotos").getString(0));assertTrue(photo.isFile)
+        assertTrue(views(a.window.decorView).filterIsInstance<TextView>().any {it.text.toString().contains("Fotos: 1")})
+    }
     @Test fun operatorCannotOpenTheManagerReportForm() {
         val a=activity(false)
         a.javaClass.getDeclaredMethod("editarRelatorioTurno",Int::class.javaPrimitiveType).apply {isAccessible=true}.invoke(a,-1)

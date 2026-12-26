@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -29,16 +28,12 @@ internal object AccessRepository {
     }
     fun offlineEntry() = offlineUid?.let {it==FirebaseAuth.getInstance().currentUser?.uid}==true
     fun offlineEntryExpired():Boolean = offlineEntry() && recentEntry()==null
-    private fun hasValidatedInternet(context: Context): Boolean {
-        val network = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        val active = network.activeNetwork ?: return false
-        return network.getNetworkCapabilities(active)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-    }
     fun recentEntry(): TeamAccess? = FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
-        if (PersonalOfflineAccess.eligible(uid, BetaWorkspace.personalUse) &&
-            !hasValidatedInternet(FirebaseApp.getInstance().applicationContext)) {
-            return PersonalOfflineAccess.forOwner(uid, BetaWorkspace.personalUse)
+        // A restored session of the fixed personal owner opens the local workspace
+        // immediately, even when Android claims that Wi-Fi has internet. Remote
+        // synchronization still uses Firebase credentials and server rules.
+        PersonalOfflineAccess.forOwner(uid, BetaWorkspace.personalUse)?.let { local ->
+            return entry.recent(uid) ?: local
         }
         if (offlineUid == uid) offline.read(uid).also {
             if (it == null) { offlineUid = null; entry.reject(uid) }
@@ -90,9 +85,9 @@ internal object AccessRepository {
         FrontCatalog.load(activity)
         val user = FirebaseAuth.getInstance().currentUser ?: return failure(AccessFailure("UNAUTHENTICATED"))
         val personal = PersonalOfflineAccess.forOwner(user.uid, BetaWorkspace.personalUse)
-        if (personal != null && !hasValidatedInternet(activity.applicationContext)) {
+        if (personal != null) {
             offlineUid = null
-            return success(personal.profile)
+            return success(entry.recent(user.uid)?.profile ?: personal.profile)
         }
         entry.request(user.uid) {
             val network=activity.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

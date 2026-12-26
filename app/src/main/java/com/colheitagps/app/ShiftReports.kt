@@ -18,7 +18,7 @@ internal object ShiftReports {
         require(uid.isNotBlank() && team.substringBeforeLast('_') in TeamPolicy.fronts && team.substringAfterLast('_') in TeamPolicy.shifts)
         require(previous == null || !RecordArchive.archived(previous)) { "Restaure o relatório antes de editar." }
         require(draft.date <= now.toLocalDate()) { "A data do relatório não pode estar no futuro." }
-        require(draft.description.isNotBlank()) { "Escreva o relato do turno." }
+        require(draft.description.isNotBlank()) { "Escreva o que aconteceu no dia." }
         require(draft.description.length <= 12000 && draft.pending.length <= 6000 && draft.lot.length <= 200) { "O texto ultrapassa o limite do relatório." }
         require(photos.size <= 12) { "Adicione até 12 fotos por relatório." }
         return (previous?.let { JSONObject(it.toString()) } ?: JSONObject().put("id", UUID.randomUUID().toString())

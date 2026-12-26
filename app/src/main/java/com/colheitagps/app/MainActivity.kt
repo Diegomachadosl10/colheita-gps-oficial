@@ -622,7 +622,8 @@ class MainActivity : Activity() {
                     val uris = mutableListOf<android.net.Uri>()
                     data?.clipData?.let { clips -> for (i in 0 until clips.itemCount) uris.add(clips.getItemAt(i).uri) }
                     if (uris.isEmpty()) data?.data?.let { uris.add(it) }
-                    for (uri in uris) {
+                    if(uris.size>12-fotosFormulario.size) Toast.makeText(this,"Até 12 fotos por registro. As primeiras serão anexadas.",Toast.LENGTH_LONG).show()
+                    for (uri in uris.take((12-fotosFormulario.size).coerceAtLeast(0))) {
                         val arquivo = File(filesDir, "pendencia_foto_${System.currentTimeMillis()}_${fotosFormulario.size}.jpg")
                         PhotoFiles.importImage(this,uri,arquivo)
                         if (arquivo.length() > 0) fotosFormulario.add(arquivo.absolutePath)
@@ -1250,6 +1251,7 @@ class MainActivity : Activity() {
         for((label,action) in listOf<Pair<String,()->Unit>>("Mapa" to {biblioteca()},"Pendência" to {editarPendencia(-1)},"Foto" to {tirarFoto(310)}))
             quick.addView(botao(label,acao=action),LinearLayout.LayoutParams(0,dp(56),1f).apply {setMargins(dp(3),dp(12),dp(3),0)})
         coluna.addView(quick,LinearLayout.LayoutParams(-1,dp(74)))
+        if(access.manages) coluna.addView(botao("Relatório diário • escrever e anexar fotos",true) {relatoriosTurno()}, LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
         coluna.addView(ui.text("Ferramentas", 23f, bold = true).apply { setPadding(0, dp(24), 0, dp(3)) })
         val tiles=homeTiles(access)
         val arrangement=HomeArrangement(applicationContext,store.team,access.uid)
@@ -1289,7 +1291,7 @@ class MainActivity : Activity() {
         tiles.add(DashboardUi.Tile("DM AGRO IA", FieldIcon.BRAND, { assistenteOperacional() }))
         if (access.manages) tiles.addAll(listOf(
             DashboardUi.Tile("Caminhões", FieldIcon.TRUCK, { abrirCaminhoes() }),
-            DashboardUi.Tile("Relatórios", FieldIcon.ORDER, { relatoriosTurno() }),
+            DashboardUi.Tile("Relatório diário", FieldIcon.ORDER, { relatoriosTurno() }),
             DashboardUi.Tile("Indicadores", FieldIcon.STOCK, { indicadores() }),
 
             DashboardUi.Tile("Calendário", FieldIcon.CALENDAR, { calendario() })
@@ -1500,13 +1502,13 @@ class MainActivity : Activity() {
 
     private fun relatoriosTurno() {
         if(!exigirGestor()) return
-        val column=pagina("Relatórios");themeScreen={relatoriosTurno()};refreshList={relatoriosTurno()}
-        column.addView(texto(TeamPolicy.label(teamStore!!.team),16f,palette.accent))
-        column.addView(botao("+ Novo relatório") {editarRelatorioTurno(-1)})
+        val column=pagina("Relatório diário");themeScreen={relatoriosTurno()};refreshList={relatoriosTurno()}
+        column.addView(texto("Escreva o que aconteceu no dia e anexe fotos. Seus relatórios ficam salvos neste celular.",15f,palette.muted))
+        column.addView(botao("+ Novo relatório diário",true) {editarRelatorioTurno(-1)})
         val rows=FieldReports.rows(dados(ShiftReports.GROUP)).asReversed()
         relatorioAtual={relatorioGrupo("Relatórios",ShiftReports.GROUP,FieldReports.rows(dados(ShiftReports.GROUP)))}
         if(rows.isEmpty()) column.addView(texto("Nenhum relatório salvo. Registre o relato e as pendências para acompanhar.",15f))
-        for(row in rows) column.addView(cartao(row.optString("dataCadastro"),row.optString("descricao").take(180)) {
+        for(row in rows) column.addView(cartao(row.optString("dataCadastro"),row.optString("descricao").take(180)+"\nFotos: ${row.optJSONArray("fotos")?.length()?:0}") {
             comRegistroAtual(ShiftReports.GROUP,row.optString("id")) {index->opcoesRelatorioTurno(index)}
         },LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(10)})
     }
@@ -1543,13 +1545,13 @@ class MainActivity : Activity() {
         val draftKey=assistance?.let {"relatorio_assistido_${it.key}"}?:"relatorio_${previous?.optString("id")?:"novo"}"
         val saved=assistance?.fields?:rascunhos().read(draftKey)
         val now=java.time.LocalDateTime.now(relogioCaminhoes)
-        var date=RainRecords.date(saved?.optString("dataCadastro").orEmpty())?:RainRecords.date(previous?.optString("dataCadastro").orEmpty())?:ShiftHandover.latest(team.substringAfterLast('_'),now).date
+        var date=RainRecords.date(saved?.optString("dataCadastro").orEmpty())?:RainRecords.date(previous?.optString("dataCadastro").orEmpty())?:if(BetaWorkspace.personalUse) now.toLocalDate() else ShiftHandover.latest(team.substringAfterLast('_'),now).date
         val body=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(10),dp(18),dp(10))}
         lateinit var day:Button
-        day=botao("Data operacional: ${TruckRecords.label(date)}") {escolherDiaCaminhao(date) {selected->date=selected;day.text="Data operacional: ${TruckRecords.label(date)}";salvarRascunhoAtivo?.invoke()}}
+        day=botao("Data do relatório: ${TruckRecords.label(date)}") {escolherDiaCaminhao(date) {selected->date=selected;day.text="Data do relatório: ${TruckRecords.label(date)}";salvarRascunhoAtivo?.invoke()}}
         body.addView(day)
         body.addView(texto("Data do registro. Seus relatos ficam organizados por dia.",14f,palette.muted))
-        val description=campo("Relato livre",saved?.optString("descricao")?:previous?.optString("descricao").orEmpty()).apply {minLines=4;filters=arrayOf(android.text.InputFilter.LengthFilter(12000))}
+        val description=campo("Escreva o que aconteceu hoje…",saved?.optString("descricao")?:previous?.optString("descricao").orEmpty()).apply {minLines=6;gravity=Gravity.TOP;filters=arrayOf(android.text.InputFilter.LengthFilter(12000))}
         val pending=campo("Pendências para acompanhar (opcional)",saved?.optString("pendencias")?:previous?.optString("pendencias").orEmpty()).apply {minLines=2;filters=arrayOf(android.text.InputFilter.LengthFilter(6000))}
         val lot=campo("Lote / O.S. (opcional)",saved?.optString("os")?:previous?.optString("os").orEmpty()).apply {filters=arrayOf(android.text.InputFilter.LengthFilter(200))}
         body.addView(description);body.addView(pending);body.addView(lot)
@@ -1561,10 +1563,24 @@ class MainActivity : Activity() {
                 .put("pendencias",pending.text.toString()).put("os",lot.text.toString()).put("fotos",JSONArray(fotosFormulario))
         }
         atualizarFotosFormulario={photoLabel.text="Fotos anexadas: ${fotosFormulario.size} (até 12)";saveDraft()}
-        body.addView(botao("Adicionar fotos") {if(fotosFormulario.size<12) escolherFonteFoto(307) else Toast.makeText(this,"Limite de 12 fotos.",Toast.LENGTH_LONG).show()})
+        body.addView(botao("Adicionar fotos (câmera ou galeria)") {if(fotosFormulario.size<12) escolherFonteFoto(307) else Toast.makeText(this,"Limite de 12 fotos.",Toast.LENGTH_LONG).show()})
+        body.addView(botao("Ver fotos anexadas",true) {
+            val photos=fotosPendencia(JSONObject().put("fotos",JSONArray(fotosFormulario))).mapNotNull {file->runCatching {PhotoMarkup.checked(filesDir,file)}.getOrNull()}
+            if(photos.isEmpty()) Toast.makeText(this,"Nenhuma foto disponível neste celular.",Toast.LENGTH_SHORT).show()
+            else AlertDialog.Builder(this).setTitle("Fotos anexadas").setItems(photos.indices.map {"Foto ${it+1}"}.toTypedArray()) {_,i->
+                val bitmap=runCatching {StockShareFiles.decode(photos[i],1200)}.getOrNull()
+                if(bitmap==null) Toast.makeText(this,"Não foi possível abrir a foto.",Toast.LENGTH_SHORT).show()
+                else {
+                    val image=ImageView(this).apply {setImageBitmap(bitmap);adjustViewBounds=true;contentDescription="Foto anexada"}
+                    AlertDialog.Builder(this).setView(ScrollView(this).apply {addView(image)}).setPositiveButton("Fechar",null).create().apply {
+                        setOnDismissListener {image.setImageDrawable(null);bitmap.recycle()};show()
+                    }
+                }
+            }.setNegativeButton("Voltar",null).show()
+        })
         body.addView(botao("Remover foto do relatório") {if(fotosFormulario.isNotEmpty()) AlertDialog.Builder(this).setTitle("Remover foto")
             .setItems(fotosFormulario.indices.map {"Foto ${it+1}"}.toTypedArray()) {_,i->fotosFormulario.removeAt(i);atualizarFotosFormulario?.invoke()}.show()})
-        val dialog=AlertDialog.Builder(this).setTitle(if(previous==null) "Novo relatório" else "Editar relatório")
+        val dialog=AlertDialog.Builder(this).setTitle(if(previous==null) "Novo relatório diário" else "Editar relatório diário")
             .setView(ScrollView(this).apply {addView(body)}).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",null).create()
         var completed=false
         dialog.setOnShowListener {dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {

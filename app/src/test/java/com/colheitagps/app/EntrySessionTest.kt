@@ -106,7 +106,7 @@ class EntrySessionTest {
         EntryLoading.show(activity)
         val labels = views(activity.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
         assertTrue(labels.contains("DM AGRO"))
-        assertFalse(labels.any { it.contains("Verificando") || it.contains("Verificar novamente") })
+        assertFalse(labels.any { it.contains("Verificando") || it.contains("Verificar novamente") || it.contains("USO PESSOAL") })
         assertTrue(views(activity.window.decorView).filterIsInstance<Button>().isEmpty())
         ReflectionHelpers.setField(activity, "opening", true)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "status",
