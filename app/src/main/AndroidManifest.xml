@@ -43,6 +43,10 @@
 
         <activity
             android:name="com.colheitagps.app.LoginActivity"
+            android:exported="true" />
+
+        <activity
+            android:name="com.colheitagps.app.SignatureIntroActivity"
             android:exported="true">
 
             <intent-filter>
