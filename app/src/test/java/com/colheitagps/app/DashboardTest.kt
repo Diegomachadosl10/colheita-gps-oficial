@@ -32,17 +32,17 @@ class DashboardTest {
         for(title in listOf("DM AGRO","Olá, Pessoa","Mapas","Pendências","Peças a pedir","Chuva","Ocorrências","Previsão do tempo")) assertTrue(title,labels.contains(title))
         assertTrue(labels.contains("Equipamentos"))
         assertTrue(labels.contains("DM AGRO IA"))
-        for(title in listOf("Estoque","Ordens de serviço","Relatórios","Caminhões","Calendário","Gerenciar usuários","Sair da conta")) assertFalse(title,labels.contains(title))
+        for(title in listOf("Estoque","Ordens de serviço","Relatório diário","Caminhões","Calendário","Gerenciar usuários","Sair da conta")) assertFalse(title,labels.contains(title))
     }
     @Test fun supervisorToolsRemainAvailableWithoutTeamControlsInThePersonalBuild() {
         val labels=texts(home("supervisor").window.decorView)
-        for(title in listOf("Estoque","Ordens de serviço","Caminhões","Calendário","Relatórios","Indicadores")) assertTrue(title,labels.contains(title))
+        for(title in listOf("Estoque","Ordens de serviço","Caminhões","Calendário","Relatório diário","Indicadores")) assertTrue(title,labels.contains(title))
         for(title in listOf("Trocar","Equipes","Aprovar minha equipe")) assertFalse(title,labels.contains(title))
     }
     @Test fun personalOwnerSeesRecordsDirectlyWithoutFrontOrUserManagement() {
         val labels=texts(home("administrador").window.decorView)
         for(title in listOf("Trocar","Equipes","Gerenciar usuários","Gerenciar frentes")) assertFalse(title,labels.contains(title))
-        assertFalse(labels.any {it.equals("Uso pessoal",true)});assertTrue(labels.contains("Relatórios"));assertTrue(labels.contains("Indicadores"))
+        assertFalse(labels.any {it.equals("Uso pessoal",true)});assertTrue(labels.contains("Relatório diário"));assertTrue(labels.contains("Indicadores"))
         assertEquals("Administrador",DashboardUi.name(TeamAccess(TeamPolicy.PRIMARY_ADMIN_UID,emptyMap())))
         assertEquals("Diego",DashboardUi.name(TeamAccess(TeamPolicy.PRIMARY_ADMIN_UID,emptyMap()),"Diego"))
     }
