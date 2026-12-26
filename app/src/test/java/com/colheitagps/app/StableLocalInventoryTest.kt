@@ -72,7 +72,7 @@ class StableLocalInventoryTest {
         assertEquals(listOf("mapas/own.pdf"),result.attachments.map {it.relativePath})
         assertFalse(result.preferences.containsKey("mapas"));assertFalse(result.preferences.getValue("registros_v3").containsKey("estoques_salvos"))
         assertEquals("Mapa pessoal",result.preferences.getValue("privado/mapas")["own"])
-        assertFalse(result.preferences.toString().contains("FAKE-TOKEN"));assertFalse(File(app.filesDir,"beta").exists())
+        assertFalse(result.preferences.toString().contains("FAKE-TOKEN"));assertFalse(File(app.filesDir,"professional").exists())
     }
 
     @Test fun pendingPhotosAndPartsCameraDraftsArePreservedEvenWithoutASavedRecord() {

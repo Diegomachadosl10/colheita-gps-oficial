@@ -30,12 +30,12 @@ class BetaNotificationProtocolTest {
         AgroMessagingService().onMessageReceived(RemoteMessage.Builder("offline").setData(data).build())
         val app=RuntimeEnvironment.getApplication()
         val tap=AgroNotifications.tapIntent(app,"supA",fixture())
-        assertEquals("beta",tap.getStringExtra("ambienteAlerta"))
-        assertEquals("com.colheitagps.app.BETA_NOTICE",tap.action)
+        assertEquals("professional",tap.getStringExtra("ambienteAlerta"))
+        assertEquals("com.dmagro.operacional.NOTICE",tap.action)
         assertEquals("supA",tap.getStringExtra("usuarioAlerta"))
     }
     @Test fun theServiceMustConfirmTheWorkspaceProjectAndProtocolBeforeReceivingAUserToken() {
-        val health=JSONObject().put("environment","beta").put("protocol",1).put("workspace","ambientes/beta")
+        val health=JSONObject().put("environment","professional").put("protocol",1).put("workspace","ambientes/professional")
             .put("project","demo-dm-agro").put("configured",true).put("notificationsOnly",true).put("serviceVersion","beta-1.0.0")
         assertTrue(BetaNotificationProtocol.health(health,"demo-dm-agro"))
         assertFalse(BetaNotificationProtocol.health(health,"demo-other-project"))
@@ -53,15 +53,15 @@ class BetaNotificationProtocolTest {
         assertFalse(BetaNotificationProtocol.supports("/accounts/delete"));assertFalse(BetaNotificationProtocol.supports("/accounts/correct"))
         val original=JSONObject().put("kind","user").put("environment","production").put("protocol",99)
         val wire=BetaNotificationProtocol.request(original)
-        assertEquals("beta",wire.getString("environment"));assertEquals(1,wire.getInt("protocol"));assertEquals("production",original.getString("environment"))
-        assertEquals("/beta/v1",BetaNotificationProtocol.PREFIX)
+        assertEquals("professional",wire.getString("environment"));assertEquals(1,wire.getInt("protocol"));assertEquals("production",original.getString("environment"))
+        assertEquals("/professional/v1",BetaNotificationProtocol.PREFIX)
     }
     @Test fun oldOrUnknownWorkCannotBeInterpretedAsANewBetaNotification() {
         assertFalse(BetaNotificationProtocol.job(Data.Builder().putString("action","event").build()))
         for(action in listOf("event","register","display"))assertTrue(BetaNotificationProtocol.job(Data.Builder()
-            .putString("environment","beta").putInt("protocol",1).putString("action",action).build()))
+            .putString("environment","professional").putInt("protocol",1).putString("action",action).build()))
         assertFalse(BetaNotificationProtocol.job(Data.Builder().putString("environment","production").putInt("protocol",1).putString("action","event").build()))
-        assertFalse(BetaNotificationProtocol.job(Data.Builder().putString("environment","beta").putInt("protocol",2).putString("action","event").build()))
+        assertFalse(BetaNotificationProtocol.job(Data.Builder().putString("environment","professional").putInt("protocol",2).putString("action","event").build()))
     }
     @Test fun theAdministratorUsesOnlyBetaPreferencesAndASupervisorDoesNotChooseAnotherFront() {
         val app=RuntimeEnvironment.getApplication();val uid=TeamPolicy.PRIMARY_ADMIN_UID

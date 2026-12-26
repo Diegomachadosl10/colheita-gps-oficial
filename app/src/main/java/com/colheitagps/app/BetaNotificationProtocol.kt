@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** Wire contract shared with the notification-only Beta Worker. Production has no such routes. */
 internal object BetaNotificationProtocol {
     const val VERSION = 1
-    const val PREFIX = "/beta/v1"
+    const val PREFIX = "/professional/v1"
     private val paths = setOf("/devices/register", "/devices/unregister", "/devices/test", "/events/notify")
     fun supports(path: String) = path in paths
     fun endpoint(value: String): Boolean = AgroService.validEndpoint(value) &&

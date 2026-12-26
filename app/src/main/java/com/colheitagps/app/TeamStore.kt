@@ -12,7 +12,7 @@ internal class TeamStore(context: Context, val team: String) {
     // Activities editing the same local team must share the same read/modify/write lock.
     val lock = locks.computeIfAbsent(team) { Any() }
     companion object { private val locks=java.util.concurrent.ConcurrentHashMap<String,Any>() }
-    init { require(team in TeamPolicy.fronts.keys.flatMap { f -> TeamPolicy.shifts.map { "${f}_$it" } }) }
+    init { FrontCatalog.load(app);require(team in TeamPolicy.fronts.keys.flatMap { f -> TeamPolicy.shifts.map { "${f}_$it" } }) }
     val files = File(app.filesDir, "${BetaWorkspace.LOCAL}/equipes/$team").apply { mkdirs() }
     val cache = File(app.cacheDir, "${BetaWorkspace.LOCAL}/equipes/$team").apply { mkdirs() }
     fun privateMapPrefs(name: String, uid: String): SharedPreferences {

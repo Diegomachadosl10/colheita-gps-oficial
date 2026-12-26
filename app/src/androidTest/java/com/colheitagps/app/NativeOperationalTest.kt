@@ -17,7 +17,7 @@ import java.util.UUID
 class NativeOperationalTest {
     private val context get()=InstrumentationRegistry.getInstrumentation().targetContext
     @Test fun generatedPdfCanBeOpenedRenderedAndReadThroughTheActualFileProvider() {
-        val folder=File(context.cacheDir,"beta/equipes/santo_inacio_C/native-test-${UUID.randomUUID()}").apply {mkdirs()}
+        val folder=File(context.cacheDir,"professional/equipes/santo_inacio_C/native-test-${UUID.randomUUID()}").apply {mkdirs()}
         try {
             val photo=File(folder,"foto-ficticia.jpg")
             Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888).also {bitmap->
@@ -57,7 +57,7 @@ class NativeOperationalTest {
             val reopened=OfflineEntryStore(context).read(uid)
             assertNotNull(reopened);assertEquals("santo_inacio_C",reopened!!.team)
             val hash=java.security.MessageDigest.getInstance("SHA-256").digest(uid.toByteArray()).joinToString("") {"%02x".format(it)}
-            val file=File(context.noBackupFilesDir,"beta_access_lease/$hash.enc")
+            val file=File(context.noBackupFilesDir,"professional_access_lease/$hash.enc")
             val bytes=file.readBytes();assertFalse(String(bytes,Charsets.ISO_8859_1).contains("Pessoa fictícia"))
             bytes[bytes.lastIndex]=(bytes.last().toInt() xor 1).toByte();file.writeBytes(bytes)
             assertNull(OfflineEntryStore(context).read(uid))

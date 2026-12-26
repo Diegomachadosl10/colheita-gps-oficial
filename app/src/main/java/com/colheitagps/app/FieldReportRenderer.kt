@@ -12,7 +12,8 @@ internal object FieldReportRenderer {
     private const val WIDTH=595
     private const val HEIGHT=842
     private const val BOTTOM=790f
-    fun render(report:FieldReport,folder:File,pdf:Boolean):List<File> {
+    fun render(source:FieldReport,folder:File,pdf:Boolean):List<File> {
+        val report=PersonalExport.report(source)
         folder.mkdirs();val files=mutableListOf<File>();val document=if(pdf) PdfDocument() else null
         var page:PdfDocument.Page?=null;var bitmap:Bitmap?=null;var canvas:Canvas?=null;var number=0;var y=126f
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {typeface=Typeface.create(Typeface.SANS_SERIF,Typeface.NORMAL)}
@@ -35,7 +36,7 @@ internal object FieldReportRenderer {
         fun finish() {
             if(canvas==null) return
             if(pdf) document!!.finishPage(page!!) else {
-                val file=File(folder,"DM-AGRO-pagina-${number.toString().padStart(2,'0')}.png")
+                val file=File(folder,"registro-pagina-${number.toString().padStart(2,'0')}.png")
                 file.outputStream().use {check(bitmap!!.compress(Bitmap.CompressFormat.PNG,100,it))};files.add(file);bitmap!!.recycle();bitmap=null
             }
             canvas=null
@@ -45,13 +46,13 @@ internal object FieldReportRenderer {
             if(pdf) {page=document!!.startPage(PdfDocument.PageInfo.Builder(WIDTH,HEIGHT,number).create());canvas=page!!.canvas}
             else {bitmap=Bitmap.createBitmap(WIDTH*2,HEIGHT*2,Bitmap.Config.ARGB_8888);canvas=Canvas(bitmap!!).apply {scale(2f,2f)}}
             canvas!!.drawColor(Color.WHITE)
-            paint.color=0xFF123E2A.toInt();canvas!!.drawRect(0f,0f,WIDTH.toFloat(),94f,paint)
-            text("DM AGRO • GESTÃO OPERACIONAL AGRÍCOLA",28f,27f,12f,0xFFCBEDBF.toInt(),true)
+            paint.color=0xFF173344.toInt();canvas!!.drawRect(0f,0f,WIDTH.toFloat(),94f,paint)
+            text("REGISTROS",28f,27f,12f,0xFFCBDFE8.toInt(),true)
             wrap(report.title,535f,19f).take(2).forEachIndexed {i,line->text(line,28f,53f+i*23,19f,Color.WHITE,true)}
             text(report.team,28f,111f,11f,0xFF245039.toInt(),true);y=130f
             if(report.period.isNotBlank()) for(line in wrap(report.period,535f,10f)) {text(line,28f,y,10f,0xFF52665B.toInt());y+=13f}
             val date=SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("pt","BR")).format(Date())
-            text("DM AGRO • $date • Página $number",28f,822f,9f,0xFF52665B.toInt())
+            text("$date • Página $number",28f,822f,9f,0xFF52665B.toInt())
         }
         fun space(height:Float) {if(canvas==null||y+height>BOTTOM) newPage()}
         fun heading(section:ReportSection) {
@@ -97,7 +98,7 @@ internal object FieldReportRenderer {
                 } finally {image.recycle()}
             }
             finish()
-            if(pdf) {val file=File(folder,"DM-AGRO-relatorio.pdf");file.outputStream().use {document!!.writeTo(it)};files.add(file)}
+            if(pdf) {val file=File(folder,"registros-relatorio.pdf");file.outputStream().use {document!!.writeTo(it)};files.add(file)}
             return files
         } catch(error:Exception) {files.forEach {it.delete()};throw error}
         finally {bitmap?.recycle();document?.close()}

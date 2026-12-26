@@ -21,15 +21,15 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WelcomeRenderTest {
     private fun views(view:View):List<View> = listOf(view)+(if(view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList())
-    @Test fun welcomeOffersBothAccessPathsAndTodaysVerseWithoutStartingAuthentication() {
+    @Test fun personalWelcomeOffersExistingLoginWithoutTeamEnrollment() {
         val a=Robolectric.buildActivity(Activity::class.java).get();a.setTheme(android.R.style.Theme_Material_Light_NoActionBar)
         var login=false;var register=false
         WelcomeUi.render(a,{login=true},{register=true})
         val root=a.window.decorView
         val texts=views(root).filterIsInstance<TextView>()
         texts.single { it.text.toString()=="Entrar" }.performClick()
-        texts.single { it.text.toString()=="Solicitar acesso" }.performClick()
-        assertTrue(login&&register);assertTrue(texts.any { it.text.toString()==DailyVerse.forDate().text })
+        assertFalse(texts.any { it.text.toString()=="Solicitar acesso" })
+        assertTrue(login);assertFalse(register);assertTrue(texts.any { it.text.toString()==DailyVerse.forDate().text })
         root.measure(View.MeasureSpec.makeMeasureSpec(786,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1640,View.MeasureSpec.EXACTLY));root.layout(0,0,786,1640)
         val bitmap=Bitmap.createBitmap(786,1640,Bitmap.Config.ARGB_8888);root.draw(Canvas(bitmap))
         System.getenv("DM_AGRO_WELCOME_SCREENSHOT")?.let { path->File(path).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) } }

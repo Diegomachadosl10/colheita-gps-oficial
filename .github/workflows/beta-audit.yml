@@ -1,8 +1,8 @@
-name: DM AGRO Professional Beta - Validacao
+name: Novo DM AGRO Professional - Validacao
 
 on:
   push:
-    branches: [dm-agro-professional-beta]
+    branches: [dm-agro-professional-novo]
     paths:
       - 'app/**'
       - 'backend/**'
@@ -14,14 +14,15 @@ on:
       - 'firebase*.json'
       - '.github/workflows/beta-audit.yml'
   pull_request:
-    branches: [dm-agro-professional-beta]
+    branches: [dm-agro-professional-novo]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dm-agro-beta-audit-${{ github.ref }}
+  group: dm-agro-beta-audit-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -60,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DM-AGRO-Beta-Android-Nativo
+          name: DM-AGRO-Professional-Android-Nativo
           retention-days: 14
           if-no-files-found: ignore
           path: |
@@ -126,13 +127,15 @@ jobs:
           from pathlib import Path
           import re
           source = Path('app/build.gradle.kts').read_text()
-          assert re.search(r'applicationId\s*=\s*"com[.]colheitagps[.]app"', source)
+          assert re.search(r'applicationId\s*=\s*"com[.]dmagro[.]operacional"', source)
           assert 'applicationIdSuffix' not in source
-          assert Path('scripts/android-signing.sha256').read_text().strip() == 'd6bff2432575da5928e07127ef565b19c8148f53c2c0047de3f2bb7ce003b3a6'
+          assert Path('scripts/android-signing.sha256').read_text().strip() == '05bfba9113f17fd8e68e16936e8f0337183668c00b4f03cfdbf3a8091fc3b5bf'
           PY
       # Validation may use the runner's disposable debug key. Never upload its APK.
       # A distributable update still requires the existing permanent signing key.
       - name: Compilar sem acessar segredos de assinatura
+        env:
+          DM_AGRO_THEME_PREVIEW_DIR: ${{ github.workspace }}/app/build/professional-previews
         run: gradle testDebugUnitTest assembleDebug lintDebug --no-daemon
       - name: Resumo para consulta pelo celular
         if: always()
@@ -157,10 +160,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DM-AGRO-Beta-Auditoria
+          name: DM-AGRO-Professional-Auditoria
           retention-days: 14
           if-no-files-found: ignore
           path: |
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.*
+            app/build/professional-previews/

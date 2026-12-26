@@ -27,18 +27,12 @@ class StartupUpdatesTest {
         ReflectionHelpers.setStaticField(StartupUpdates::class.java,"lastCheck",SystemClock.elapsedRealtime())
         ReflectionHelpers.setStaticField(StartupUpdates::class.java,"promptedVersion",0L)
     }
-    @Test fun anAvailableReleaseOpensTheExistingInstallerOnlyAfterThePersonChoosesUpdate() {
+    @Test fun personalVersionsNeverOfferAPublicReleaseOrStartItsInstaller() {
         val a=Robolectric.buildActivity(Activity::class.java).setup().visible().windowFocusChanged(true).get()
         val info=AppUpdateInfo(99,"9.0.0",26,"https://github.com/${AppUpdatePolicy.REPOSITORY}/releases/download/v9.0.0/DM-AGRO-9.0.0.apk","a".repeat(64),100,"Melhorias")
-        prepare(a,UpdateState("available","",info));StartupUpdates.resume(a)
+        prepare(a,UpdateState("available","",info));StartupUpdates.resume(a);StartupUpdates.focused(a)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-        val dialog=ShadowAlertDialog.getLatestAlertDialog();assertNotNull(dialog)
-        assertNull(shadowOf(a).peekNextStartedActivity())
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(UpdateActivity::class.java.name,shadowOf(a).nextStartedActivity.component?.className)
-        StartupUpdates.focused(a);shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-        assertFalse(ShadowAlertDialog.getLatestAlertDialog().isShowing)
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());assertNull(shadowOf(a).peekNextStartedActivity())
     }
     @Test fun anOfflineLookupStaysQuietAndDoesNotInterruptTheCurrentScreen() {
         val a=Robolectric.buildActivity(Activity::class.java).setup().visible().windowFocusChanged(true).get()

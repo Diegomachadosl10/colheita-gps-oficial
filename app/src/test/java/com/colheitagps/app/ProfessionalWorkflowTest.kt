@@ -43,6 +43,13 @@ class ProfessionalWorkflowTest {
         assertEquals(listOf("Pendências","Mapas"),HomeArrangement(app,"santo_inacio_C","two").order(listOf("Pendências","Mapas")))
         draft.clear("novo");assertNull(draft.read("novo"))
     }
+    @Test fun renamingTheReportsTilePreservesTheExistingOrderAndFavorite() {
+        val home=HomeArrangement(app,"santo_inacio_C","one")
+        val old=app.getSharedPreferences(BetaWorkspace.prefs("inicio_santo_inacio_C_one"),0)
+        old.edit().putString("ordem",JSONArray(listOf("Mapas","Relatórios")).toString()).putStringSet("favoritas",setOf("Relatórios")).commit()
+        assertEquals(listOf("Relatório diário","Mapas"),home.order(listOf("Mapas","Relatório diário")))
+        assertTrue(home.favorite("Relatório diário"));home.toggle("Relatório diário");assertFalse(home.favorite("Relatório diário"))
+    }
     @Test fun correctionsPreserveMetadataAndOnlyRecordRealBusinessChangesWithoutMediaPaths() {
         val old=JSONObject().put("id","1").put("descricao","Antes").put("foto","/private/old.jpg")
         val created=RecordEdits.stamp(JSONArray(),JSONArray().put(old),"uid","João","15/11/2026").getJSONObject(0)

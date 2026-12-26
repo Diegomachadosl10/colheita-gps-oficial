@@ -59,6 +59,7 @@ internal class UpdateController(private val app: android.content.Context) {
         error("Não foi possível localizar o download.")
     }
     fun check() {
+        if(BetaWorkspace.personalUse) {publish(UpdateState("personal","Versão de uso pessoal. As novas versões são entregues por arquivo. Instale sobre o aplicativo existente, sem desinstalar, para manter seus registros."));return}
         if (state.stage in setOf("checking", "downloading")) return
         publish(UpdateState("checking", "Consultando novas versões…"))
         UpdateWorker.executor.execute {
@@ -183,7 +184,7 @@ class UpdateActivity : Activity() {
         when (state.stage) {
             "available" -> ui.button(card, "Baixar atualização") { controller.download(state.info!!) }
             "install" -> ui.button(card, "Instalar atualização") { install() }
-            "checking", "downloading" -> Unit
+            "checking", "downloading", "personal" -> Unit
             else -> ui.button(card, "Verificar novamente") { controller.check() }
         }
         ui.button(card, "Voltar", true) { finish() }

@@ -24,10 +24,10 @@ internal object StockBatch {
     fun details(record:JSONObject):String = "Talhões: ${record.optString("talhoes")}\nÁrea: ${quantity(record.optString("areaRestante"),"ha")}\nProdutividade: ${quantity(record.optString("produtividade"),"t/ha")}"+
         record.optString("observacoes").takeIf {it.isNotBlank()}?.let {"\nObservações: $it"}.orEmpty()
     fun singleText(record:JSONObject,team:String,date:String) =
-        "DM AGRO — ESTOQUE DE CANA\n$team\nData: $date\nLote: ${record.optString("os")}\n${details(record)}"
+        "ESTOQUE DE CANA\nData: $date\nLote: ${record.optString("os")}\n${details(record)}"
     fun text(records:List<JSONObject>,team:String,date:String):String {
         require(records.isNotEmpty())
-        return "DM AGRO — ESTOQUE DE CANA\n$team\nData: $date\n${records.size} lote(s) selecionado(s)\n\n"+
+        return "ESTOQUE DE CANA\nData: $date\n${records.size} lote(s) selecionado(s)\n\n"+
             records.mapIndexed { index,p->"${index+1}. Lote: ${p.optString("os")}\n${details(p)}" }.joinToString("\n\n")
     }
 }

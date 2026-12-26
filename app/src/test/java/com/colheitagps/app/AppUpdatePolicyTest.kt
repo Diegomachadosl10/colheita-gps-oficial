@@ -41,4 +41,15 @@ class AppUpdatePolicyTest {
         rejected { AppUpdatePolicy.verifyCandidate(info, AppUpdatePolicy.PACKAGE, 6, 5, 28, setOf("A", "B"), setOf("A")) }
         rejected { AppUpdatePolicy.verifyCandidate(info, AppUpdatePolicy.PACKAGE, 6, 5, 25, setOf("A"), setOf("A")) }
     }
+    @Test fun theExistingDmAgroReleaseCannotBeTreatedAsAnUpdateForTheNewInstallation() {
+        val old = manifest().put("packageName", "com.colheitagps.app")
+            .put("versionCode", 40).put("versionName", "2.2.8")
+        rejected { AppUpdatePolicy.parse(old.toString()) }
+        val info = AppUpdatePolicy.parse(manifest().toString())
+        rejected {
+            AppUpdatePolicy.verifyCandidate(info, "com.colheitagps.app", 6, 1, 35,
+                setOf("05bfba9113f17fd8e68e16936e8f0337183668c00b4f03cfdbf3a8091fc3b5bf"),
+                setOf("d6bff2432575da5928e07127ef565b19c8148f53c2c0047de3f2bb7ce003b3a6"))
+        }
+    }
 }

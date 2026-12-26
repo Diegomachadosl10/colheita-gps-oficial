@@ -29,6 +29,6 @@ internal object PartsRecords {
     fun historical(item:JSONObject)=MaintenanceRecords.isArchived(item)||item.optString("situacaoPeca")=="recebido"
     fun sharingText(item:JSONObject,teamLabel:String):String {
         val state=if(MaintenanceRecords.isArchived(item)) "Excluída (histórico)" else states[item.optString("situacaoPeca")] ?: "A pedir"
-        return "PEDIDO DE PEÇA · DM AGRO\n$teamLabel\nCódigo: ${item.optString("codigoPeca").ifBlank { "Não informado" }}\nDescrição: ${item.optString("nomePeca",item.optString("descricao"))}\nQuantidade: ${item.optInt("quantidadePeca")}\nEquipamento: ${item.optString("equipamentoReferencia").ifBlank { "Não informado" }}\nSituação: $state"
+        return "PEDIDO DE PEÇA\nCódigo: ${item.optString("codigoPeca").ifBlank { "Não informado" }}\nDescrição: ${item.optString("nomePeca",item.optString("descricao"))}\nQuantidade: ${item.optInt("quantidadePeca")}\nEquipamento: ${item.optString("equipamentoReferencia").ifBlank { "Não informado" }}\nSituação: $state"
     }
 }

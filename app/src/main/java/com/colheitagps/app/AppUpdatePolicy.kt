@@ -9,8 +9,8 @@ internal data class AppUpdateInfo(val versionCode: Long, val versionName: String
 
 internal object AppUpdatePolicy {
     const val REPOSITORY = "Diegomachadosl10/colheita-gps-oficial"
-    const val PACKAGE = "com.colheitagps.app"
-    const val FEED_URL = "https://github.com/$REPOSITORY/releases/latest/download/dm-agro-update.json"
+    const val PACKAGE = "com.dmagro.operacional"
+    const val FEED_URL = "https://github.com/$REPOSITORY/releases/download/professional-channel/dm-agro-professional-update.json"
     const val MAX_APK_BYTES = 250L * 1024 * 1024
     private val cdnHosts = setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com")
     fun trustedRedirect(url: String): Boolean = try {

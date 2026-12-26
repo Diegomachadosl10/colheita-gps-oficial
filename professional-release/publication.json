@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "sourceCommit": "0e7b1473fa9090d18673329b6d74f926abf8e848",
+  "version": "1.0.0-beta.1",
+  "versionCode": 1,
+  "tag": "professional-v1.0.0-beta.1",
+  "channel": "professional-channel",
+  "files": {
+    "SHA256.txt": {
+      "size": 104,
+      "sha256": "06185d5a09f4dc172254aeec2bff56e4f92f617bccab21497feb2c4befb325c3"
+    },
+    "release-notes.md": {
+      "size": 1870,
+      "sha256": "f6f3a6a2e53badbcb64f3238bd17c47ff5cfb55fc4f42747c150e48f9f4ad98e"
+    },
+    "DM-AGRO-Professional-1.0.0-beta.1.apk": {
+      "size": 10362012,
+      "sha256": "b2b87189453ddcce5bf73d8c353deef95906f18b0c1def9dd9f42c1870643d25"
+    },
+    "dm-agro-professional-update.json": {
+      "size": 2299,
+      "sha256": "0e90c12f4dfab79e096690e49ce45c75d7ce062973be118b59045a8fb6d3d211"
+    }
+  }
+}

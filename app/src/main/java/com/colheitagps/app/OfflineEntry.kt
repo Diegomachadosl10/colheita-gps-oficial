@@ -15,6 +15,19 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * The personal install can open the owner's existing on-device records without
+ * a server round-trip. The UID comes from the restored Firebase Auth session,
+ * not a typed field or an intent. Firebase tokens and remote rules are unchanged.
+ */
+internal object PersonalOfflineAccess {
+    fun eligible(uid: String?, personalUse: Boolean): Boolean =
+        personalUse && uid != null && TeamPolicy.primary(uid)
+
+    fun forOwner(uid: String, personalUse: Boolean): TeamAccess? =
+        if (eligible(uid, personalUse)) TeamAccess(uid, emptyMap()) else null
+}
+
 /** A bounded lease from a successful server entry, never a password or Firebase token. */
 internal object OfflineEntryPolicy {
     const val WINDOW_MS = 24 * 60 * 60 * 1000L
@@ -39,7 +52,7 @@ internal class OfflineEntryStore(context: Context,
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1))
     }
 ) {
-    private val root=File(context.applicationContext.noBackupFilesDir,"beta_access_lease").apply {mkdirs()}
+    private val root=File(context.applicationContext.noBackupFilesDir,"professional_access_lease").apply {mkdirs()}
     private fun file(uid: String): AtomicFile {
         require(uid.isNotBlank())
         val name=MessageDigest.getInstance("SHA-256").digest(uid.toByteArray()).joinToString("") {"%02x".format(it)}
@@ -88,7 +101,7 @@ internal class OfflineEntryStore(context: Context,
         try {output.write(bytes);target.finishWrite(output)} catch(error:Exception) {target.failWrite(output);throw error}
     }
     companion object {
-        private const val ALIAS="dm_agro_beta_access_v1"
+        private const val ALIAS="dm_agro_professional_access_v1"
         @Synchronized private fun deviceKey():SecretKey {
             val store=KeyStore.getInstance("AndroidKeyStore").apply {load(null)}
             (store.getKey(ALIAS,null) as? SecretKey)?.let {return it}

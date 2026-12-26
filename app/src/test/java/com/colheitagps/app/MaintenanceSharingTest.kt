@@ -101,8 +101,6 @@ class MaintenanceSharingTest {
         assertEquals("""
             PENDÊNCIAS:
 
-            Santo Inácio • Turno C
-
             Enviado em: 22/11/2026 às 08:45
 
             EQUIPAMENTO - 73018
@@ -141,6 +139,7 @@ class MaintenanceSharingTest {
         val row=issue("one").put("fotos",JSONArray().put(red.path).put(blue.path));val before=row.toString()
         val folder=File(store.cache,"same-page")
         val files=MaintenanceShareRenderer.render(folder,store.files,listOf(row),"Santo Inácio • Turno C","14/11/2026",true)
+        System.getenv("DM_AGRO_THEME_PREVIEW_DIR")?.let {path->File(path).mkdirs();files.first().copyTo(File(path,"envio-pendencia-sem-marca.png"),overwrite=true)}
         assertEquals(1,files.size)
         val bitmap=BitmapFactory.decodeFile(files.single().path)
         assertEquals(1000,bitmap.width);assertTrue(bitmap.height<2500)

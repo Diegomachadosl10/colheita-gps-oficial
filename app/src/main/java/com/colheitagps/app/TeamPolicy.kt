@@ -3,11 +3,8 @@ package com.colheitagps.app
 internal object TeamPolicy {
     const val AUTOMATIC_ATTACHMENTS = false // Spark: never contact paid Storage for uploads or downloads.
     const val PRIMARY_ADMIN_UID = "Z8zjZP3iWjRSD6imwiDO4VLboOY2"
-    val fronts = linkedMapOf(
-        "santo_inacio" to "Santo Inácio", "santa_ines" to "Santa Inês", "itororo" to "Itororó",
-        "cafeara" to "Cafeara", "lupionopolis" to "Lupionópolis", "colorado" to "Colorado",
-        "sandovalina" to "Sandovalina", "jardim_olinda" to "Jardim Olinda", "itaguaje" to "Itaguajé"
-    )
+    val fronts get() = FrontCatalog.current.names()
+    val enrollmentFronts get() = FrontCatalog.current.names(activeOnly=true)
     val shifts = listOf("A", "B", "C")
     val leafRoles = setOf("operador", "funcionario", "tratorista", "ajudante")
     val operatorGroups = setOf("pendencias", "ocorrencias_campo")
@@ -18,7 +15,7 @@ internal object TeamPolicy {
         val shift = data["turno"] as? String ?: return null
         return if (front in fronts && shift in shifts) "${front}_$shift" else null
     }
-    fun label(team: String): String = "${fronts[team.substringBeforeLast('_')] ?: "Equipe"} • Turno ${team.substringAfterLast('_')}"
+    fun label(team: String): String = if(BetaWorkspace.personalUse) "Meus registros" else "${fronts[team.substringBeforeLast('_')] ?: "Equipe"} • Turno ${team.substringAfterLast('_')}"
     fun primary(uid: String) = uid == PRIMARY_ADMIN_UID
     fun allowed(uid: String, data: Map<String, Any>?) = primary(uid) ||
         (AccessPolicy.approved(data) && AccessPolicy.role(data) in leafRoles + "supervisor" && team(data) != null)

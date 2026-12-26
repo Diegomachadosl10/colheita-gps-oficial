@@ -20,10 +20,10 @@ class OfflineEntryTest {
     private var now=OfflineEntryPolicy.Clock(1_800_000_000_000L,900_000L,12)
     private val profile=mapOf<String,Any>("nome" to "Pessoa de teste","status" to "aprovado","papel" to "operador","frenteId" to "santo_inacio","turno" to "C","senha" to "FORBIDDEN_FAKE_SECRET","email" to "not-stored@example.invalid")
     private fun store()=OfflineEntryStore(app,{key},{now})
-    @Before fun clean() {File(app.noBackupFilesDir,"beta_access_lease").deleteRecursively()}
+    @Before fun clean() {File(app.noBackupFilesDir,"professional_access_lease").deleteRecursively()}
     private fun file(uid:String):File {
         val name=MessageDigest.getInstance("SHA-256").digest(uid.toByteArray()).joinToString("") {"%02x".format(it)}
-        return File(app.noBackupFilesDir,"beta_access_lease/$name.enc")
+        return File(app.noBackupFilesDir,"professional_access_lease/$name.enc")
     }
     @Test fun anApprovedEntrySurvivesProcessRecreationWithoutPasswordsTokensOrPlaintextProfile() {
         store().remember("one",profile)

@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 REPO = 'Diegomachadosl10/colheita-gps-oficial'
-PACKAGE = 'com.colheitagps.app'
+PACKAGE = 'com.dmagro.operacional'
 
 def prepare(apk, output, build_tools, notes):
     apk, output, build_tools = Path(apk), Path(output), Path(build_tools)
@@ -19,7 +19,7 @@ def prepare(apk, output, build_tools, notes):
     if not package or package[1] != PACKAGE:
         raise ValueError('APK de outro aplicativo')
     version = package[3]
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?', version):
         raise ValueError('Use uma versão numérica, por exemplo 1.2.0')
     signatures = subprocess.check_output([str(build_tools/'apksigner'), 'verify', '--print-certs', str(apk)], text=True)
     certs = re.findall(r'Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]+)', signatures)

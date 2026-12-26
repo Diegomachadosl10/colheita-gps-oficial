@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   backend:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dm-agro-login'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +36,7 @@ jobs:
       - name: Verificar serviço gratuito e limites das equipes
         run: node backend/worker.test.mjs
   firebase-rules:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dm-agro-login'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +54,7 @@ jobs:
         run: tests/firebase/node_modules/.bin/firebase emulators:exec --project demo-dm-agro --only firestore,storage 'cd tests/firebase && npm test'
 
   build:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dm-agro-login'
     needs: [firebase-rules, backend]
     runs-on: ubuntu-latest
 

@@ -21,6 +21,14 @@ internal object MaintenanceRecords {
                 archive(item, uid, name, date).put("exclusaoEquipamentoId",batch) else JSONObject(item.toString()))
         }
     }
+    fun archiveIssues(all:JSONArray,equipment:String,ids:Set<String>,uid:String,name:String,date:String):JSONArray = JSONArray().apply {
+        val normalized=number(equipment)
+        for(i in 0 until all.length()) all.optJSONObject(i)?.let {record->
+            val selected=record.optString("id") in ids&&number(record.optString("equipamento"))==normalized&&
+                !isEquipment(record)&&!PartsRecords.isPart(record)&&!isArchived(record)
+            put(if(selected) archive(record,uid,name,date) else JSONObject(record.toString()))
+        }
+    }
     fun restoreEquipment(all:JSONArray,equipment:String,includeIssues:Boolean,uid:String,name:String,date:String):JSONArray {
         val normalized=number(equipment)
         val catalog=(0 until all.length()).mapNotNull {all.optJSONObject(it)}.firstOrNull {isEquipment(it)&&number(it.optString("equipamento"))==normalized&&isArchived(it)}

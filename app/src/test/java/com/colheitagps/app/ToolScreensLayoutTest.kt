@@ -65,7 +65,7 @@ class ToolScreensLayoutTest {
         val records=snapshot()
         for(night in listOf(false,true)) {
             AppTheme.setNight(a,night);AppTheme.apply(a)
-            for(page in listOf("estoque","pendencias","pecas","chuvas","ocorrenciasCampo","caminhoes","paginaOrdens","calendario","biblioteca","configuracoes")) {
+            for(page in listOf("estoque","pendencias","pecas","chuvas","ocorrenciasCampo","caminhoes","paginaOrdens","calendario","biblioteca","configuracoes","equipamentos","equipes","assistenteOperacional","indicadores","relatoriosTurno","catalogoFrentes")) {
                 when(page) {
                     "pecas","ocorrenciasCampo" -> a.javaClass.declaredMethods.first {it.name==page}.apply {isAccessible=true}.invoke(a,false)
                     "calendario" -> a.javaClass.declaredMethods.first {it.name==page}.apply {isAccessible=true}.invoke(a,"14/11/2026",{})
@@ -99,7 +99,9 @@ class ToolScreensLayoutTest {
         val menu=ShadowPopupMenu.getLatestPopupMenu().menu
         assertTrue(menu.performIdentifierAction(2,0))
         val labels=views(a.window.decorView).filterIsInstance<TextView>().map {it.text.toString()}
-        assertTrue(labels.containsAll(listOf("Verificar atualização","Notificações","Registros excluídos","Sincronização")))
+        assertTrue(labels.containsAll(listOf("Verificar atualização","Registros excluídos","Sincronização","Privacidade e uso dos dados")))
+        assertFalse(labels.contains("Gerenciar frentes"))
+        assertFalse("Avisos indisponíveis não devem aparecer como ação utilizável",labels.contains("Notificações"))
         call(a,"estoque");assertEquals(listOf("Tema do aplicativo","Configurações","Sair da conta"),openMenu())
         call(a,"pendencias");assertEquals(listOf("Compartilhar imagem","Enviar em PDF","Tema do aplicativo","Configurações","Sair da conta"),openMenu())
     }

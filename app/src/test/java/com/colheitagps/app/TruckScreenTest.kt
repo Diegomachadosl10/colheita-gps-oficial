@@ -50,8 +50,8 @@ class TruckScreenTest {
         val trip=TruckRecords.build(null,"123","00:30","02:00",day.plusDays(1),null,"santo_inacio_C")
         a.getSharedPreferences("registros_v3",0).edit().putString("caminhoes",JSONArray().put(trip).toString()).commit()
         TeamStore(a.applicationContext,"sandovalina_C").prefs("registros_v3").edit().putString("caminhoes",JSONArray().put(TruckRecords.build(null,"OUTRO","10:00","",day,null,"sandovalina_C")).toString()).commit()
-        ReflectionHelpers.setField(a,"diaCaminhoes","11/11/2026");ReflectionHelpers.setField(a,"corteCaminhoes",LocalTime.of(1,0));call(a,"caminhoes")
-        val exported=report(a);assertTrue(exported.team.contains("Santo Inácio"));assertTrue(exported.period.contains("12/11/2026 01:00"))
+        ReflectionHelpers.setField(a,"diaCaminhoes","12/11/2026");ReflectionHelpers.setField(a,"corteCaminhoes",LocalTime.of(1,0));call(a,"caminhoes")
+        val exported=report(a);assertTrue(exported.team.isBlank());assertTrue(exported.period.contains("12/11/2026"));assertTrue(exported.period.contains("01:00"))
         assertEquals(listOf("1","0","1"),exported.sections.first().rows.single());assertEquals(1,exported.sections.last().rows.size)
         assertFalse(exported.toString().contains("OUTRO"));assertFalse(exported.toString().contains("02:00"))
         val labels=views(a.window.decorView).filterIsInstance<TextView>().map {it.text.toString()}

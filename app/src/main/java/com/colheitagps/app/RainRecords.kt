@@ -35,6 +35,6 @@ internal object RainRecords {
             .put("observacaoChuva", observation.trim()).put("registradoPorUid", authorUid)
             .put("registradoPorNome", authorName).put("tipo", "Registro de chuva")
             .put("localizacao", TeamPolicy.label(team))
-            .put("descricao", "Chuva acumulada do turno: ${amount.toPlainString().replace('.', ',')} mm. ${observation.trim()}".trim())
+            .put("descricao", "Chuva acumulada do dia: ${amount.toPlainString().replace('.', ',')} mm. ${observation.trim()}".trim())
     }
 }
